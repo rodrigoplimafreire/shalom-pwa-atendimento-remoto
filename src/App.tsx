@@ -1,0 +1,1136 @@
+import React, { useState, useEffect } from "react";
+import { FormEngine } from "./components/FormEngine";
+import { SyncQueue } from "./components/SyncQueue";
+import { AdminDashboard } from "./components/AdminDashboard";
+import type { Especialidade, PublicoAlvo, Expedicao } from "./types";
+import { usePacisStore } from "./store";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "./db/database";
+import { supabase } from "./lib/supabase";
+import { InstallPrompt } from "./components/InstallPrompt";
+import {
+  UserCircle,
+  Activity,
+  LogOut,
+  Stethoscope,
+  Edit3,
+  AlertTriangle,
+  Search,
+  Plus,
+  History,
+  ArrowLeft,
+  Calendar,
+  MapPin,
+  Clock,
+  UserPlus,
+} from "lucide-react";
+
+export const calcularIdade = (dataNascimento: string): number => {
+  if (!dataNascimento) return 0;
+  const nascimento = new Date(dataNascimento);
+  const hoje = new Date();
+  if (nascimento > hoje) return 0;
+  let idade = hoje.getFullYear() - nascimento.getFullYear();
+  const diferencaMes = hoje.getMonth() - nascimento.getMonth();
+  if (
+    diferencaMes < 0 ||
+    (diferencaMes === 0 && hoje.getDate() < nascimento.getDate())
+  ) {
+    idade--;
+  }
+  return Math.max(0, idade);
+};
+
+export const calcularPublicoAlvo = (idade: number): PublicoAlvo => {
+  return idade < 13 ? "crianca" : "adulto";
+};
+
+export const gerarIdDeterministico = (
+  nomeCompleto: string,
+  dataNascimento: string,
+): string => {
+  const nomeLimpo = nomeCompleto
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9 ]/g, "");
+  const partesNome = nomeLimpo.split(" ");
+  const primeiroNome = partesNome[0] || "";
+  const ultimoNome =
+    partesNome.length > 1 ? partesNome[partesNome.length - 1] : "";
+  const slugNome = ultimoNome ? `${primeiroNome}-${ultimoNome}` : primeiroNome;
+  const slugData = dataNascimento.replace(/\D/g, "");
+  return `${slugNome}-${slugData}`;
+};
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<"form" | "queue">("form");
+  const [isCarregando, setIsCarregando] = useState(true);
+  const [bloqueioRascunho, setBloqueioRascunho] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+
+  // Estados de Login e Setup
+  const [loginEmail, setLoginEmail] = useState("");
+  const [isAdminAuth, setIsAdminAuth] = useState(false);
+  const [listaExpedicoes, setListaExpedicoes] = useState<Expedicao[]>([]);
+  const [missaoSelecionada, setMissaoSelecionada] = useState("");
+  const [isProvisioning, setIsProvisioning] = useState(false);
+
+  // Estados da NOVA BUSCA DE PACIENTES
+  const [buscaNome, setBuscaNome] = useState("");
+  const [isCriandoNovo, setIsCriandoNovo] = useState(false);
+  const [pacienteSelecionadoId, setPacienteSelecionadoId] = useState<
+    string | null
+  >(null);
+
+  // Queries Locais para Busca
+  const pacientesDb = useLiveQuery(() => db.pacientes.toArray()) || [];
+  const atendimentosDb = useLiveQuery(() => db.atendimentos.toArray()) || [];
+
+  const pacientesFiltrados =
+    buscaNome.length > 2
+      ? pacientesDb.filter((p) =>
+          p.nome.toLowerCase().includes(buscaNome.toLowerCase()),
+        )
+      : [];
+
+  const pacienteSelecionado = pacienteSelecionadoId
+    ? pacientesDb.find((p) => p.id === pacienteSelecionadoId)
+    : null;
+  const historicoPaciente = pacienteSelecionado
+    ? atendimentosDb
+        .filter((a) => a.pacienteId === pacienteSelecionadoId)
+        .sort((a, b) => b.dataAtendimento - a.dataAtendimento)
+    : [];
+
+  const {
+    expedicaoAtiva,
+    profissionalAtivo,
+    carregarConfiguracaoLocal,
+    loginComEmail,
+    logoutProfissional,
+    rascunhoId,
+    nome,
+    dataNascimento,
+    sexo,
+    servico = "",
+    localidade = "",
+    publicoAlvo,
+    iniciarAtendimento,
+    atualizarDadosBasicos,
+    atualizarFormData,
+    finalizarAtendimento,
+    descartarRascunho,
+    carregarRascunhoAtivo,
+  } = usePacisStore();
+
+  const [tempNome, setTempNome] = useState(nome);
+  const [tempDataNascimento, setTempDataNascimento] = useState(dataNascimento);
+  const [tempSexo, setTempSexo] = useState(sexo);
+  const [tempServico, setTempServico] = useState(servico);
+  const [tempLocalidade, setTempLocalidade] = useState(localidade);
+
+  const pendenciasCount =
+    useLiveQuery(
+      () => db.atendimentos.where("statusSync").equals("PENDENTE").count(),
+      [],
+    ) || 0;
+  const isDadosBaseAlterados =
+    tempNome !== nome ||
+    tempDataNascimento !== dataNascimento ||
+    tempSexo !== sexo ||
+    tempServico !== servico ||
+    tempLocalidade !== localidade;
+
+  useEffect(() => {
+    const init = async () => {
+      await carregarConfiguracaoLocal();
+      const temRascunho = await carregarRascunhoAtivo();
+      if (temRascunho) setBloqueioRascunho(true);
+      setIsCarregando(false);
+    };
+    init();
+  }, [carregarConfiguracaoLocal, carregarRascunhoAtivo]);
+
+  useEffect(() => {
+    if (rascunhoId) {
+      setTempNome(nome);
+      setTempDataNascimento(dataNascimento);
+      setTempSexo(sexo);
+      setTempServico(servico);
+      setTempLocalidade(localidade);
+    }
+  }, [rascunhoId, nome, dataNascimento, sexo, servico, localidade]);
+
+  // Limpa os estados de busca se mudar de aba
+  useEffect(() => {
+    if (activeTab === "queue") {
+      setBuscaNome("");
+      setPacienteSelecionadoId(null);
+      setIsCriandoNovo(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    const buscarMissoes = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("expedicoes")
+          .select("id, nome")
+          .order("criado_em", { ascending: false });
+        if (data) setListaExpedicoes(data);
+      } catch (err) {
+        console.error("Falha de conexão com Supabase.");
+      }
+    };
+    if (!expedicaoAtiva && !isCarregando) buscarMissoes();
+  }, [expedicaoAtiva, isCarregando]);
+
+  const handlePullSetup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!missaoSelecionada) return;
+    setIsProvisioning(true);
+    try {
+      const { data: volData, error: volError } = await supabase
+        .from("voluntarios")
+        .select("*")
+        .eq("expedicao_id", missaoSelecionada);
+      if (volError) throw volError;
+      const missaoInfo = listaExpedicoes.find(
+        (ex) => ex.id === missaoSelecionada,
+      );
+      await db.configuracao.put({
+        id: missaoSelecionada,
+        nome: missaoInfo?.nome || missaoSelecionada,
+      });
+      if (volData && volData.length > 0) {
+        await db.voluntarios.bulkPut(
+          volData.map((v) => ({
+            id: v.id,
+            nome: v.nome,
+            email: v.email,
+            especialidade: v.especialidade as Especialidade,
+          })),
+        );
+      }
+      await carregarConfiguracaoLocal();
+      alert(
+        `Tablet provisionado para ${missaoInfo?.nome || missaoSelecionada}.`,
+      );
+    } catch (error: any) {
+      alert(`Erro: ${error.message}`);
+    } finally {
+      setIsProvisioning(false);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loginEmail) {
+      const sucesso = await loginComEmail(loginEmail);
+      if (!sucesso) alert("E-mail não autorizado para esta expedição.");
+    }
+  };
+
+  const handleLogout = () => {
+    if (rascunhoId) {
+      alert("Conclua o atendimento primeiro.");
+      return;
+    }
+    setLoginEmail("");
+    logoutProfissional();
+  };
+
+  const handleIniciarTriagemNovo = async () => {
+    if (
+      !tempNome ||
+      !tempDataNascimento ||
+      !tempSexo ||
+      !tempServico ||
+      !tempLocalidade
+    ) {
+      alert(
+        "Por favor, preencha todos os campos obrigatórios da base de dados.",
+      );
+      return;
+    }
+    const idPaciente = gerarIdDeterministico(tempNome, tempDataNascimento);
+    const payload = {
+      id: idPaciente,
+      nome: tempNome,
+      dataNascimento: tempDataNascimento,
+      sexo: tempSexo,
+      servico: tempServico,
+      localidade: tempLocalidade,
+      publicoAlvo: calcularPublicoAlvo(calcularIdade(tempDataNascimento)),
+    };
+
+    if (rascunhoId) {
+      await atualizarDadosBasicos(payload);
+      setEditMode(false);
+    } else {
+      await iniciarAtendimento(payload);
+    }
+    setBloqueioRascunho(false);
+  };
+
+  const handleIniciarEvolucaoExistente = async () => {
+    if (!pacienteSelecionado) return;
+    const payload = {
+      id: pacienteSelecionado.id,
+      nome: pacienteSelecionado.nome,
+      dataNascimento: pacienteSelecionado.dataNascimento,
+      sexo: pacienteSelecionado.sexo,
+      servico: pacienteSelecionado.servico,
+      localidade: pacienteSelecionado.localidade,
+      publicoAlvo: calcularPublicoAlvo(
+        calcularIdade(pacienteSelecionado.dataNascimento),
+      ),
+    };
+    await iniciarAtendimento(payload);
+    setBloqueioRascunho(false);
+  };
+
+  const handleFormSubmit = async (data: Record<string, any>) => {
+    try {
+      await atualizarFormData(data);
+      await finalizarAtendimento();
+      setTempNome("");
+      setTempDataNascimento("");
+      setTempSexo("");
+      setTempServico("");
+      setTempLocalidade("");
+      setEditMode(false);
+      setActiveTab("queue");
+    } catch (e) {
+      alert("Erro.");
+    }
+  };
+
+  const handleDescartar = async () => {
+    if (window.confirm("Descartar rascunho?")) {
+      await descartarRascunho();
+      setTempNome("");
+      setTempDataNascimento("");
+      setTempSexo("");
+      setTempServico("");
+      setTempLocalidade("");
+      setBloqueioRascunho(false);
+      setEditMode(false);
+    }
+  };
+
+  if (isCarregando)
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-400 font-bold uppercase tracking-widest text-xs animate-pulse">
+        Iniciando Prontuário APH...
+      </div>
+    );
+
+  if (!expedicaoAtiva) {
+    return (
+      <div
+        className="min-h-screen bg-[#fcfcfc] flex flex-col items-center justify-center p-4 relative"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #f1f5f9 1px, transparent 1px), linear-gradient(to bottom, #f1f5f9 1px, transparent 1px)",
+          backgroundSize: "3rem 3rem",
+        }}
+      >
+        <div className="absolute inset-0 bg-linear-to-b from-transparent to-[#fcfcfc]/80 pointer-events-none"></div>
+        <div className="w-full max-w-md bg-white rounded-4xl p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 relative z-10 animate-in fade-in zoom-in-95 duration-500">
+          <div className="text-center mb-8">
+            <img
+              src="/logo-aph.svg"
+              alt="Promoção Humana Shalom"
+              className="w-20 h-20 mx-auto mb-4 drop-shadow-sm"
+            />
+            <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">
+              Prontuário APH
+            </h1>
+            <p className="text-sm text-slate-500 mt-2">Setup de Ambiente</p>
+          </div>
+          <form onSubmit={handlePullSetup}>
+            <div className="space-y-5">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Missão Oficial
+                </label>
+                <select
+                  value={missaoSelecionada}
+                  onChange={(e) => setMissaoSelecionada(e.target.value)}
+                  required
+                  disabled={isProvisioning || listaExpedicoes.length === 0}
+                  className="w-full px-4 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all appearance-none disabled:opacity-50 disabled:bg-slate-50"
+                >
+                  <option value="">
+                    {listaExpedicoes.length === 0
+                      ? "Buscando missões..."
+                      : "Selecione a expedição"}
+                  </option>
+                  {listaExpedicoes.map((exp) => (
+                    <option key={exp.id} value={exp.id}>
+                      {exp.id} - {exp.nome}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="submit"
+                disabled={isProvisioning || !missaoSelecionada}
+                className={`w-full py-4 text-white text-sm font-bold rounded-full transition-all mt-4 flex justify-center ${isProvisioning || !missaoSelecionada ? "bg-slate-300 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-200"}`}
+              >
+                {isProvisioning ? "Baixando Dados..." : "Provisionar Tablet"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profissionalAtivo && !isAdminAuth) {
+    return (
+      <div
+        className="min-h-screen bg-[#fcfcfc] flex flex-col items-center justify-center p-4 relative"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, #f1f5f9 1px, transparent 1px), linear-gradient(to bottom, #f1f5f9 1px, transparent 1px)",
+          backgroundSize: "3rem 3rem",
+        }}
+      >
+        <div className="absolute inset-0 bg-linear-to-b from-transparent to-[#fcfcfc]/80 pointer-events-none"></div>
+        <div className="w-full max-w-md bg-white rounded-4xl p-10 shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 relative z-10 animate-in fade-in zoom-in-95 duration-500">
+          <div className="text-center mb-8">
+            <img
+              src="/logo-aph.svg"
+              alt="Promoção Humana Shalom"
+              className="w-20 h-20 mx-auto mb-4 drop-shadow-sm"
+            />
+            <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">
+              Prontuário APH
+            </h1>
+            <p className="text-sm text-slate-500 mt-2">
+              Acesso ao prontuário da missão{" "}
+              <strong className="text-slate-800">{expedicaoAtiva.id}</strong>
+            </p>
+          </div>
+          <form onSubmit={handleLogin}>
+            <div className="space-y-5">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
+                  placeholder="Insira seu e-mail"
+                  className="w-full px-4 py-3.5 bg-white border border-slate-200 rounded-2xl text-sm font-medium focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all placeholder:text-slate-400"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-4 bg-blue-600 text-white text-sm font-bold rounded-full hover:bg-blue-700 transition-all mt-4 shadow-md shadow-blue-200"
+              >
+                Entrar no Sistema
+              </button>
+            </div>
+          </form>
+          <div className="mt-8 pt-6 border-t border-slate-100 text-center">
+            <p className="text-xs font-medium text-slate-500">
+              Acesso de Coordenação?{" "}
+              <button
+                onClick={() => {
+                  const s = prompt("Senha da Coordenação:");
+                  if (s === "pacis2026") setIsAdminAuth(true);
+                  else if (s !== null) alert("Senha incorreta.");
+                }}
+                className="font-bold text-blue-600 hover:text-blue-700 hover:underline transition-all"
+              >
+                Clique aqui
+              </button>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAdminAuth)
+    return <AdminDashboard onLogout={() => setIsAdminAuth(false)} />;
+
+  const renderBaseForm = (isSidebarContext = false) => (
+    <div className={`space-y-6 ${isSidebarContext ? "" : "p-8"}`}>
+      <div className="flex items-center gap-3 p-4 bg-blue-50/50 border border-blue-100 rounded-xl mb-6">
+        <Stethoscope className="w-5 h-5 text-blue-600 shrink-0" />
+        <div>
+          <p className="text-[9px] font-bold text-blue-500 uppercase tracking-widest">
+            Especialidade
+          </p>
+          <p className="text-sm font-black text-blue-900">
+            {profissionalAtivo?.especialidade}
+          </p>
+        </div>
+      </div>
+      <div>
+        <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
+          Nome Completo do Paciente *
+        </label>
+        <input
+          type="text"
+          value={tempNome}
+          onChange={(e) => setTempNome(e.target.value)}
+          required
+          placeholder="Ex: João Cardoso da Silva"
+          className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+        />
+      </div>
+      <div
+        className={
+          isSidebarContext
+            ? "grid grid-cols-2 gap-4"
+            : "grid grid-cols-1 md:grid-cols-2 gap-6"
+        }
+      >
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
+            Nascimento *
+          </label>
+          <input
+            type="date"
+            value={tempDataNascimento}
+            onChange={(e) => setTempDataNascimento(e.target.value)}
+            required
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+          />
+        </div>
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
+            Sexo *
+          </label>
+          <select
+            value={tempSexo}
+            onChange={(e) => setTempSexo(e.target.value)}
+            required
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm appearance-none outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">Selecionar...</option>
+            <option value="Feminino">Feminino</option>
+            <option value="Masculino">Masculino</option>
+          </select>
+        </div>
+      </div>
+      <div
+        className={
+          isSidebarContext
+            ? "flex flex-col gap-4"
+            : "grid grid-cols-1 md:grid-cols-2 gap-6"
+        }
+      >
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
+            Vínculo Institucional *
+          </label>
+          <select
+            value={tempServico}
+            onChange={(e) => setTempServico(e.target.value)}
+            required
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm appearance-none outline-none focus:ring-2 focus:ring-blue-500 font-medium text-slate-800"
+          >
+            <option value="">Selecionar programa...</option>
+            <option value="Espaço de Paz">Espaço de Paz</option>
+            <option value="Amigo dos Pobres">Amigo dos Pobres</option>
+            <option value="Nenhum">Nenhum (Comunidade Aberta)</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
+            Localidade / Aldeia *
+          </label>
+          <input
+            type="text"
+            value={tempLocalidade}
+            onChange={(e) => setTempLocalidade(e.target.value)}
+            required
+            placeholder="Ex: Aldeia Central"
+            className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+          />
+        </div>
+      </div>
+
+      {tempDataNascimento && (
+        <div className="w-full px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-between animate-in fade-in slide-in-from-top-2 mt-4">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center">
+              <Activity className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">
+                Perfil Identificado
+              </p>
+              <p className="text-sm font-black text-blue-900">
+                {calcularIdade(tempDataNascimento)} anos
+              </p>
+            </div>
+          </div>
+          <span className="bg-white text-blue-700 border border-blue-200 text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase tracking-widest shadow-sm">
+            {calcularPublicoAlvo(calcularIdade(tempDataNascimento)) ===
+            "crianca"
+              ? "Pediatria"
+              : "Adulto"}
+          </span>
+        </div>
+      )}
+
+      <div
+        className={`pt-4 flex ${isSidebarContext ? "flex-col gap-3" : "justify-end"}`}
+      >
+        {isSidebarContext && (
+          <button
+            onClick={() => setEditMode(false)}
+            className="px-6 py-3 text-[11px] font-bold text-slate-500 hover:bg-slate-100 rounded-xl uppercase transition-all tracking-widest"
+          >
+            Cancelar
+          </button>
+        )}
+        <button
+          onClick={handleIniciarTriagemNovo}
+          disabled={rascunhoId ? !isDadosBaseAlterados : false}
+          className={`px-8 py-3.5 text-[11px] font-bold rounded-xl uppercase tracking-widest transition-all shadow-lg ${!rascunhoId || isDadosBaseAlterados ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}
+        >
+          {rascunhoId
+            ? isDadosBaseAlterados
+              ? "Salvar Alterações"
+              : "Dados Salvos"
+            : "Iniciar Atendimento"}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col min-h-screen w-full bg-[#f8fafc] font-sans text-slate-900">
+      <nav className="flex items-center justify-between px-6 lg:px-10 py-3 bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div className="flex items-center gap-3">
+          <img src="/logo-aph.svg" alt="APH" className="w-10 h-10" />
+          <div className="hidden md:block">
+            <h1 className="text-base font-black uppercase leading-none tracking-tight text-slate-800">
+              Prontuário APH
+            </h1>
+            <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">
+              {expedicaoAtiva?.nome}
+            </p>
+          </div>
+        </div>
+        <div className="hidden md:flex items-center gap-8 absolute left-1/2 -translate-x-1/2 h-full">
+          <button
+            onClick={() => setActiveTab("form")}
+            className={`h-full flex items-center text-xs font-bold uppercase tracking-widest border-b-2 mt-0.5 transition-all ${activeTab === "form" ? "text-blue-600 border-blue-600" : "text-slate-400 border-transparent hover:text-slate-600"}`}
+          >
+            Triagem
+          </button>
+          <button
+            onClick={() => setActiveTab("queue")}
+            className={`h-full flex items-center gap-2 text-xs font-bold uppercase tracking-widest border-b-2 mt-0.5 transition-all ${activeTab === "queue" ? "text-blue-600 border-blue-600" : "text-slate-400 border-transparent hover:text-slate-600"}`}
+          >
+            Painel{" "}
+            {pendenciasCount > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded text-[9px] ${activeTab === "queue" ? "bg-blue-100 text-blue-700" : "bg-slate-200 text-slate-600"}`}
+              >
+                {pendenciasCount}
+              </span>
+            )}
+          </button>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="hidden sm:flex flex-col text-right">
+            <span className="text-[11px] font-bold leading-none text-slate-800">
+              {profissionalAtivo?.nome}
+            </span>
+            <span className="text-[9px] font-bold text-blue-600 uppercase tracking-widest mt-1">
+              {profissionalAtivo?.especialidade}
+            </span>
+          </div>
+          <div className="w-9 h-9 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center font-bold text-sm border border-blue-100">
+            {profissionalAtivo?.nome.charAt(0).toUpperCase()}
+          </div>
+          <button
+            onClick={handleLogout}
+            className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-all"
+            title="Sair"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
+      </nav>
+
+      <div className="md:hidden flex border-b border-slate-200 bg-white">
+        <button
+          onClick={() => setActiveTab("form")}
+          className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest border-b-2 ${activeTab === "form" ? "text-blue-600 border-blue-600 bg-blue-50/30" : "text-slate-400 border-transparent"}`}
+        >
+          Triagem
+        </button>
+        <button
+          onClick={() => setActiveTab("queue")}
+          className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest border-b-2 ${activeTab === "queue" ? "text-blue-600 border-blue-600 bg-blue-50/30" : "text-slate-400 border-transparent"}`}
+        >
+          Painel
+        </button>
+      </div>
+
+      <main className="flex-1 p-4 md:p-8">
+        {/* ============================================================== */}
+        {/* NOVA TELA DE BUSCA E IDENTIFICAÇÃO (QUANDO NÃO HÁ RASCUNHO)    */}
+        {/* ============================================================== */}
+        {activeTab === "form" && !rascunhoId && (
+          <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+            {!pacienteSelecionadoId && !isCriandoNovo && (
+              <div className="space-y-6">
+                {/* 1. HERO SEARCH BAR */}
+                <div className="bg-white p-10 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
+                  <div className="absolute top-0 right-0 -mr-8 -mt-8 w-48 h-48 bg-blue-50 rounded-full blur-3xl pointer-events-none"></div>
+
+                  <div className="relative z-10 max-w-2xl mx-auto text-center">
+                    <h2 className="text-2xl font-black text-slate-800 tracking-tight mb-3">
+                      Quem você vai atender agora?
+                    </h2>
+                    <p className="text-sm text-slate-500 font-medium mb-8">
+                      Busque por um paciente existente ou inicie um novo
+                      cadastro.
+                    </p>
+
+                    <div className="relative">
+                      <Search className="w-6 h-6 absolute left-5 top-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={buscaNome}
+                        onChange={(e) => setBuscaNome(e.target.value)}
+                        placeholder="Digite o nome completo do paciente..."
+                        className="w-full pl-14 pr-6 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-bold focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-800 shadow-inner"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. ESTADO VAZIO: ATALHOS RÁPIDOS E RECENTES */}
+                {buscaNome.length <= 2 && (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 animate-in fade-in zoom-in-95">
+                    {/* Atalho: Novo Cadastro */}
+                    <div className="md:col-span-5">
+                      <div
+                        onClick={() => {
+                          setIsCriandoNovo(true);
+                          setTempNome("");
+                        }}
+                        className="h-full bg-blue-600 p-8 rounded-3xl text-white shadow-lg shadow-blue-900/20 cursor-pointer hover:-translate-y-1 transition-all group relative overflow-hidden flex flex-col justify-between border border-blue-500"
+                      >
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
+                        <div className="relative z-10">
+                          <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-6 border border-white/20">
+                            <UserPlus className="w-6 h-6 text-white" />
+                          </div>
+                          <h3 className="text-xl font-black tracking-tight mb-2">
+                            Novo Cadastro
+                          </h3>
+                          <p className="text-sm text-blue-100 font-medium leading-relaxed">
+                            O paciente ainda não possui registro? Inicie a
+                            triagem clínica do zero.
+                          </p>
+                        </div>
+                        <div className="relative z-10 mt-8 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-blue-200 group-hover:text-white transition-colors">
+                          Iniciar agora &rarr;
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Atalho: Últimos Atendimentos no Tablet */}
+                    <div className="md:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 flex flex-col">
+                      <div className="flex items-center gap-3 mb-6 border-b border-slate-50 pb-4">
+                        <Clock className="w-5 h-5 text-blue-600" />
+                        <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                          Últimos acessos neste dispositivo
+                        </h3>
+                      </div>
+
+                      <div className="flex-1 flex flex-col justify-center">
+                        {(() => {
+                          const pacientesRecentesIds = Array.from(
+                            new Set(
+                              atendimentosDb
+                                .sort(
+                                  (a, b) =>
+                                    b.dataAtendimento - a.dataAtendimento,
+                                )
+                                .map((a) => a.pacienteId),
+                            ),
+                          ).slice(0, 4);
+                          const pacientesRecentes = pacientesRecentesIds
+                            .map((id) => pacientesDb.find((p) => p.id === id))
+                            .filter(Boolean);
+
+                          if (pacientesRecentes.length === 0) {
+                            return (
+                              <div className="text-center text-slate-400 text-sm font-medium py-8 border border-dashed border-slate-200 rounded-2xl bg-slate-50">
+                                Nenhum histórico recente.
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <ul className="divide-y divide-slate-100">
+                              {pacientesRecentes.map((p) => (
+                                <li
+                                  key={p!.id}
+                                  className="py-3 px-2 flex items-center justify-between hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group"
+                                  onClick={() =>
+                                    setPacienteSelecionadoId(p!.id)
+                                  }
+                                >
+                                  <div className="flex items-center gap-4">
+                                    <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center font-black text-sm border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                      {p!.nome.charAt(0)}
+                                    </div>
+                                    <div>
+                                      <p className="text-sm font-bold text-slate-800 capitalize">
+                                        {p!.nome}
+                                      </p>
+                                      <p className="text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-widest">
+                                        {calcularIdade(p!.dataNascimento)} anos
+                                        • {p!.servico}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span className="text-slate-300 group-hover:text-blue-600 transition-colors">
+                                    &rarr;
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. RESULTADOS DA BUSCA (ATIVA AO DIGITAR) */}
+                {buscaNome.length > 2 && (
+                  <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-4">
+                    <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">
+                        Resultados Encontrados ({pacientesFiltrados.length})
+                      </p>
+                      <button
+                        onClick={() => {
+                          setIsCriandoNovo(true);
+                          setTempNome(buscaNome);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-blue-100 border border-blue-100 transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Novo Cadastro
+                      </button>
+                    </div>
+                    {pacientesFiltrados.length === 0 ? (
+                      <div className="p-12 text-center">
+                        <UserCircle className="w-12 h-12 text-slate-300 mx-auto mb-4" />
+                        <p className="text-sm font-medium text-slate-500 mb-6">
+                          Nenhum paciente encontrado com este nome na base de
+                          dados do dispositivo.
+                        </p>
+                        <button
+                          onClick={() => {
+                            setIsCriandoNovo(true);
+                            setTempNome(buscaNome);
+                          }}
+                          className="px-6 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-md hover:bg-blue-700 transition-all"
+                        >
+                          Cadastrar Paciente Agora
+                        </button>
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto">
+                        {pacientesFiltrados.map((p) => (
+                          <li
+                            key={p.id}
+                            className="p-4 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-colors group"
+                            onClick={() => setPacienteSelecionadoId(p.id)}
+                          >
+                            <div className="flex items-center gap-4">
+                              <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center font-bold text-slate-600 group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors">
+                                {p.nome.charAt(0)}
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-slate-800 capitalize">
+                                  {p.nome}
+                                </p>
+                                <p className="text-[10px] font-bold text-slate-400 mt-0.5">
+                                  {calcularIdade(p.dataNascimento)} anos •{" "}
+                                  {p.servico}
+                                </p>
+                              </div>
+                            </div>
+                            <button className="px-4 py-2 text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 rounded-lg uppercase tracking-widest group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                              Abrir Prontuário
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VISÃO LONGITUDINAL DO PACIENTE (PERFIL + TIMELINE) */}
+            {pacienteSelecionado && (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
+                {/* Lado Esquerdo: Demográfico */}
+                <div className="w-full md:w-1/3 bg-slate-50 border-r border-slate-200 p-8 flex flex-col">
+                  <button
+                    onClick={() => setPacienteSelecionadoId(null)}
+                    className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-8 hover:text-blue-600 transition-colors w-fit"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Voltar à Busca
+                  </button>
+                  <div className="w-20 h-20 bg-white border-2 border-slate-200 rounded-full flex items-center justify-center font-black text-2xl text-slate-400 mb-4 shadow-sm">
+                    {pacienteSelecionado.nome.charAt(0).toUpperCase()}
+                  </div>
+                  <h2 className="text-xl font-black text-slate-800 leading-tight capitalize mb-1">
+                    {pacienteSelecionado.nome}
+                  </h2>
+                  <p className="text-sm font-medium text-slate-500 mb-8">
+                    {calcularIdade(pacienteSelecionado.dataNascimento)} anos •{" "}
+                    {pacienteSelecionado.sexo}
+                  </p>
+                  <div className="space-y-4 mb-8 flex-1">
+                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium">
+                      <Calendar className="w-4 h-4 text-slate-400" />{" "}
+                      {new Date(
+                        pacienteSelecionado.dataNascimento,
+                      ).toLocaleDateString()}
+                    </div>
+                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium">
+                      <MapPin className="w-4 h-4 text-slate-400" />{" "}
+                      {pacienteSelecionado.localidade}
+                    </div>
+                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium">
+                      <Stethoscope className="w-4 h-4 text-slate-400" />{" "}
+                      {pacienteSelecionado.servico}
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleIniciarEvolucaoExistente}
+                    className="w-full py-4 bg-blue-600 text-white font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-blue-700 hover:-translate-y-0.5 shadow-lg shadow-blue-200 transition-all flex justify-center gap-2 items-center"
+                  >
+                    <Plus className="w-4 h-4" /> Nova Evolução
+                  </button>
+                </div>
+
+                {/* Lado Direito: Timeline */}
+                <div className="w-full md:w-2/3 p-8 bg-white">
+                  <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-8 flex items-center gap-2">
+                    <History className="w-5 h-5 text-blue-600" /> Histórico
+                    Clínico
+                  </h3>
+                  {historicoPaciente.length === 0 ? (
+                    <div className="p-8 text-center text-slate-400 font-medium border border-dashed border-slate-200 rounded-2xl bg-slate-50">
+                      Nenhuma evolução registrada para este paciente.
+                    </div>
+                  ) : (
+                    <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-linear-to-b before:from-transparent before:via-slate-200 before:to-transparent">
+                      {historicoPaciente.map((atend) => (
+                        <div
+                          key={atend.id}
+                          className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active"
+                        >
+                          <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-blue-50 text-blue-600 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
+                            <Activity className="w-4 h-4" />
+                          </div>
+                          <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-2xl border border-slate-100 bg-white shadow-sm hover:border-blue-200 transition-colors">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-[9px] font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded">
+                                {atend.especialidade}
+                              </span>
+                              <span className="text-[10px] font-bold text-slate-400">
+                                {new Date(
+                                  atend.dataAtendimento,
+                                ).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <p className="text-xs font-medium text-slate-600 flex items-center gap-1.5 mt-2">
+                              <UserCircle className="w-3 h-3 text-slate-400" />{" "}
+                              Dr(a). {atend.profissionalNome}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* FORMULÁRIO DE NOVO CADASTRO (O FALLBACK) */}
+            {isCriandoNovo && !pacienteSelecionado && (
+              <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 overflow-hidden">
+                <div className="bg-blue-600 px-8 py-6 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+                      <UserCircle className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-black tracking-tight uppercase">
+                        Novo Cadastro
+                      </h2>
+                      <p className="text-[11px] text-blue-200 font-bold uppercase tracking-widest mt-1">
+                        Preencha os dados base para iniciar
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsCriandoNovo(false);
+                      setBuscaNome("");
+                    }}
+                    className="text-white/70 hover:text-white text-xs font-bold uppercase tracking-widest"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+                {renderBaseForm()}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2. TELA DE RECUPERAÇÃO DE RASCUNHO (FICA INTACTA) */}
+        {activeTab === "form" && rascunhoId && bloqueioRascunho && (
+          <div className="max-w-md mx-auto mt-20 text-center animate-in fade-in zoom-in-95">
+            <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
+              <Activity className="w-8 h-8" />
+            </div>
+            <h2 className="text-xl font-black text-slate-800 mb-2 tracking-tight">
+              Atendimento em Andamento
+            </h2>
+            <p className="text-slate-500 text-sm mb-8 font-medium">
+              Você possui um prontuário na sua mesa que não foi finalizado.
+              Deseja retomar a triagem de onde parou ou descartar os dados?
+            </p>
+            <div className="flex items-center justify-center gap-4">
+              <button
+                onClick={handleDescartar}
+                className="px-6 py-3.5 bg-white text-red-600 border border-red-200 font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-red-50 hover:border-red-300 transition-all"
+              >
+                Descartar
+              </button>
+              <button
+                onClick={() => setBloqueioRascunho(false)}
+                className="px-6 py-3.5 bg-blue-600 text-white font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 hover:-translate-y-0.5 transition-all"
+              >
+                Retomar Prontuário
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 3. ATENDIMENTO EM ANDAMENTO (FormEngine) */}
+        {activeTab === "form" && rascunhoId && !bloqueioRascunho && (
+          <div className="max-w-7xl mx-auto">
+            {!publicoAlvo || !profissionalAtivo ? (
+              <div className="p-8 text-center text-red-600 bg-red-50 border border-red-200 rounded-xl font-medium text-sm animate-in fade-in zoom-in-95">
+                <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-red-500" />
+                Inconsistência de dados detectada (Memória corrompida). Por
+                favor, clique em "Descartar" e inicie um novo atendimento.
+                <div className="mt-4">
+                  <button
+                    onClick={handleDescartar}
+                    className="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-xs uppercase tracking-widest hover:bg-red-700"
+                  >
+                    Descartar Prontuário Travado
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid lg:grid-cols-12 gap-8 items-start">
+                <aside className="lg:col-span-4 lg:sticky lg:top-28 animate-in slide-in-from-left-8">
+                  <div className="bg-linear-to-br from-blue-600 to-blue-800 rounded-3xl p-8 text-white shadow-xl shadow-blue-900/20 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+                    {!editMode ? (
+                      <div className="relative z-10">
+                        <div className="flex items-center gap-4 mb-6">
+                          <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center text-xl font-black shadow-inner border border-white/30 backdrop-blur-sm">
+                            {nome.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <h2 className="text-lg font-bold tracking-tight capitalize">
+                              {nome}
+                            </h2>
+                            <p className="text-[10px] font-medium text-blue-200 uppercase tracking-widest mt-1">
+                              ID: #{rascunhoId.split("-")[0]}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="space-y-4 mb-8">
+                          <div>
+                            <p className="text-[9px] font-bold text-blue-300 uppercase tracking-widest mb-1">
+                              Idade e Perfil
+                            </p>
+                            <p className="text-sm font-semibold flex items-center gap-2">
+                              {calcularIdade(dataNascimento)} anos{" "}
+                              <span className="w-1 h-1 bg-blue-400 rounded-full"></span>{" "}
+                              {publicoAlvo === "crianca"
+                                ? "Pediatria"
+                                : "Adulto"}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => setEditMode(true)}
+                          className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest border border-white/20 transition-all backdrop-blur-sm"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" /> Editar Dados Base
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative z-10 bg-white text-slate-800 -m-8 p-6 rounded-3xl shadow-2xl">
+                        <h3 className="text-sm font-black mb-4 flex items-center gap-2 uppercase tracking-widest">
+                          <UserCircle className="w-4 h-4 text-blue-600" />{" "}
+                          Editar Perfil
+                        </h3>
+                        {renderBaseForm(true)}
+                      </div>
+                    )}
+                  </div>
+                </aside>
+                <main className="lg:col-span-8 animate-in slide-in-from-right-8">
+                  <FormEngine
+                    key={`${publicoAlvo}-${profissionalAtivo.especialidade}`}
+                    specialty={profissionalAtivo.especialidade}
+                    targetAudience={
+                      publicoAlvo === "crianca" ? "child" : "adult"
+                    }
+                    onSubmit={handleFormSubmit}
+                  />
+                </main>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. ABA DO PAINEL DE SINCRONIZAÇÃO */}
+        {activeTab === "queue" && (
+          <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+            <SyncQueue onEditStarted={() => setActiveTab("form")} />
+          </div>
+        )}
+
+        <InstallPrompt />
+      </main>
+    </div>
+  );
+}

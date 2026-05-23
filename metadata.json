@@ -1,0 +1,6 @@
+{
+  "name": "Luzete PWA - Atendimento Remoto",
+  "description": "Progressive Web App Local-First para médicos e profissionais de saúde do Projeto Luzete, para registro offline em áreas remotas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
