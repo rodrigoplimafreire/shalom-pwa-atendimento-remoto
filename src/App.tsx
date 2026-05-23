@@ -445,7 +445,7 @@ export default function App() {
               <button
                 onClick={() => {
                   const s = prompt("Senha da Coordenação:");
-                  if (s === "pacis2026") setIsAdminAuth(true);
+                  if (s === "shalom2026") setIsAdminAuth(true);
                   else if (s !== null) alert("Senha incorreta.");
                 }}
                 className="font-bold text-blue-600 hover:text-blue-700 hover:underline transition-all"
