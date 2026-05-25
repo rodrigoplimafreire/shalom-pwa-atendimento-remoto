@@ -3,9 +3,20 @@
 // ==========================================
 // DOMÍNIO DO BANCO DE DADOS (DEXIE)
 // ==========================================
-export type StatusSincronizacao = 'PENDENTE' | 'SINCRONIZANDO' | 'ERRO' | 'SINCRONIZADO';
-export type Especialidade = 'Assistência Social' | 'Enfermagem' | 'Medicina' | 'Odontologia' | 'Nutrição' | 'Psicologia';
-export type PublicoAlvo = 'adulto' | 'crianca';
+export type StatusSincronizacao =
+  | "PENDENTE"
+  | "SINCRONIZANDO"
+  | "ERRO"
+  | "SINCRONIZADO";
+export type Especialidade =
+  | "Assistência Social"
+  | "Enfermagem"
+  | "Medicina"
+  | "Odontologia"
+  | "Nutrição"
+  | "Psicologia"
+  | "Farmácia";
+export type PublicoAlvo = "adulto" | "crianca";
 
 // NOVAS ENTIDADES DE GOVERNANÇA
 export interface Expedicao {
@@ -58,8 +69,14 @@ export interface Rascunho {
 // ==========================================
 // DOMÍNIO DA INTERFACE (MOTOR DE FORMULÁRIOS)
 // ==========================================
-export type TargetAudience = 'adult' | 'child' | 'both';
-export type FieldType = 'text' | 'number' | 'textarea' | 'select' | 'radio' | 'checkbox';
+export type TargetAudience = "adult" | "child" | "both";
+export type FieldType =
+  | "text"
+  | "number"
+  | "textarea"
+  | "select"
+  | "radio"
+  | "checkbox";
 
 export interface FormFieldSchema {
   id: string;
