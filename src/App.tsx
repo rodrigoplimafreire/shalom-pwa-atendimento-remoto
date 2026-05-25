@@ -8,6 +8,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db/database";
 import { supabase } from "./lib/supabase";
 import { InstallPrompt } from "./components/InstallPrompt";
+import { ResponsiveModal } from "./components/ui/ResponsiveModal";
 import {
   UserCircle,
   Activity,
@@ -23,6 +24,7 @@ import {
   MapPin,
   Clock,
   UserPlus,
+  Lock,
 } from "lucide-react";
 
 export const calcularIdade = (dataNascimento: string): number => {
@@ -69,6 +71,11 @@ export default function App() {
   const [isCarregando, setIsCarregando] = useState(true);
   const [bloqueioRascunho, setBloqueioRascunho] = useState(false);
   const [editMode, setEditMode] = useState(false);
+
+  // Estados de Modais
+  const [modalDescartar, setModalDescartar] = useState(false);
+  const [modalAdmin, setModalAdmin] = useState(false);
+  const [adminSenha, setAdminSenha] = useState("");
 
   // Estados de Login e Setup
   const [loginEmail, setLoginEmail] = useState("");
@@ -308,16 +315,25 @@ export default function App() {
     }
   };
 
-  const handleDescartar = async () => {
-    if (window.confirm("Descartar rascunho?")) {
-      await descartarRascunho();
-      setTempNome("");
-      setTempDataNascimento("");
-      setTempSexo("");
-      setTempServico("");
-      setTempLocalidade("");
-      setBloqueioRascunho(false);
-      setEditMode(false);
+  const confirmarDescarte = async () => {
+    await descartarRascunho();
+    setTempNome("");
+    setTempDataNascimento("");
+    setTempSexo("");
+    setTempServico("");
+    setTempLocalidade("");
+    setBloqueioRascunho(false);
+    setEditMode(false);
+    setModalDescartar(false);
+  };
+
+  const confirmarLoginAdmin = () => {
+    if (adminSenha === "shalom2026") {
+      setIsAdminAuth(true);
+      setModalAdmin(false);
+      setAdminSenha("");
+    } else {
+      alert("Senha incorreta.");
     }
   };
 
@@ -443,11 +459,7 @@ export default function App() {
             <p className="text-xs font-medium text-slate-500">
               Acesso de Coordenação?{" "}
               <button
-                onClick={() => {
-                  const s = prompt("Senha da Coordenação:");
-                  if (s === "shalom2026") setIsAdminAuth(true);
-                  else if (s !== null) alert("Senha incorreta.");
-                }}
+                onClick={() => setModalAdmin(true)}
                 className="font-bold text-blue-600 hover:text-blue-700 hover:underline transition-all"
               >
                 Clique aqui
@@ -455,6 +467,55 @@ export default function App() {
             </p>
           </div>
         </div>
+
+        {/* Modal de Admin */}
+        <ResponsiveModal
+          isOpen={modalAdmin}
+          onClose={() => {
+            setModalAdmin(false);
+            setAdminSenha("");
+          }}
+          title="Acesso da Coordenação"
+          description="Insira a senha mestra para acessar a Estação de Comando da missão."
+          icon={<Lock className="w-5 h-5" />}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalAdmin(false);
+                  setAdminSenha("");
+                }}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarLoginAdmin}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-blue-600 shadow-lg shadow-blue-200 hover:bg-blue-700 transition-colors"
+              >
+                Autenticar
+              </button>
+            </>
+          }
+        >
+          <div className="mt-4">
+            <input
+              type="password"
+              value={adminSenha}
+              onChange={(e) => setAdminSenha(e.target.value)}
+              placeholder="Senha de acesso..."
+              className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  confirmarLoginAdmin();
+                }
+              }}
+            />
+          </div>
+        </ResponsiveModal>
       </div>
     );
   }
@@ -684,14 +745,10 @@ export default function App() {
       </div>
 
       <main className="flex-1 p-4 md:p-8">
-        {/* ============================================================== */}
-        {/* NOVA TELA DE BUSCA E IDENTIFICAÇÃO (QUANDO NÃO HÁ RASCUNHO)    */}
-        {/* ============================================================== */}
         {activeTab === "form" && !rascunhoId && (
           <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4">
             {!pacienteSelecionadoId && !isCriandoNovo && (
               <div className="space-y-6">
-                {/* 1. HERO SEARCH BAR */}
                 <div className="bg-white p-10 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
                   <div className="absolute top-0 right-0 -mr-8 -mt-8 w-48 h-48 bg-blue-50 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -717,10 +774,8 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* 2. ESTADO VAZIO: ATALHOS RÁPIDOS E RECENTES */}
                 {buscaNome.length <= 2 && (
                   <div className="grid grid-cols-1 md:grid-cols-12 gap-6 animate-in fade-in zoom-in-95">
-                    {/* Atalho: Novo Cadastro */}
                     <div className="md:col-span-5">
                       <div
                         onClick={() => {
@@ -748,7 +803,6 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Atalho: Últimos Atendimentos no Tablet */}
                     <div className="md:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 flex flex-col">
                       <div className="flex items-center gap-3 mb-6 border-b border-slate-50 pb-4">
                         <Clock className="w-5 h-5 text-blue-600" />
@@ -818,7 +872,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* 3. RESULTADOS DA BUSCA (ATIVA AO DIGITAR) */}
                 {buscaNome.length > 2 && (
                   <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-4">
                     <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
@@ -886,10 +939,8 @@ export default function App() {
               </div>
             )}
 
-            {/* VISÃO LONGITUDINAL DO PACIENTE (PERFIL + TIMELINE) */}
             {pacienteSelecionado && (
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
-                {/* Lado Esquerdo: Demográfico */}
                 <div className="w-full md:w-1/3 bg-slate-50 border-r border-slate-200 p-8 flex flex-col">
                   <button
                     onClick={() => setPacienteSelecionadoId(null)}
@@ -931,7 +982,6 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Lado Direito: Timeline */}
                 <div className="w-full md:w-2/3 p-8 bg-white">
                   <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-8 flex items-center gap-2">
                     <History className="w-5 h-5 text-blue-600" /> Histórico
@@ -975,7 +1025,6 @@ export default function App() {
               </div>
             )}
 
-            {/* FORMULÁRIO DE NOVO CADASTRO (O FALLBACK) */}
             {isCriandoNovo && !pacienteSelecionado && (
               <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 overflow-hidden">
                 <div className="bg-blue-600 px-8 py-6 text-white flex items-center justify-between">
@@ -1008,7 +1057,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. TELA DE RECUPERAÇÃO DE RASCUNHO (FICA INTACTA) */}
+        {/* 2. TELA DE RECUPERAÇÃO DE RASCUNHO (Agora com ResponsiveModal) */}
         {activeTab === "form" && rascunhoId && bloqueioRascunho && (
           <div className="max-w-md mx-auto mt-20 text-center animate-in fade-in zoom-in-95">
             <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
@@ -1023,7 +1072,7 @@ export default function App() {
             </p>
             <div className="flex items-center justify-center gap-4">
               <button
-                onClick={handleDescartar}
+                onClick={() => setModalDescartar(true)}
                 className="px-6 py-3.5 bg-white text-red-600 border border-red-200 font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-red-50 hover:border-red-300 transition-all"
               >
                 Descartar
@@ -1048,7 +1097,7 @@ export default function App() {
                 favor, clique em "Descartar" e inicie um novo atendimento.
                 <div className="mt-4">
                   <button
-                    onClick={handleDescartar}
+                    onClick={() => setModalDescartar(true)}
                     className="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-xs uppercase tracking-widest hover:bg-red-700"
                   >
                     Descartar Prontuário Travado
@@ -1130,6 +1179,34 @@ export default function App() {
         )}
 
         <InstallPrompt />
+
+        {/* Modal de Descarte de Rascunho */}
+        <ResponsiveModal
+          isOpen={modalDescartar}
+          onClose={() => setModalDescartar(false)}
+          title="Descartar Rascunho"
+          description="Tem certeza que deseja descartar este rascunho de atendimento? Todos os dados clínicos preenchidos na sessão atual serão perdidos."
+          icon={<AlertTriangle className="w-5 h-5" />}
+          variant="danger"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setModalDescartar(false)}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarDescarte}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-red-600 shadow-lg shadow-red-200 hover:bg-red-700 transition-colors"
+              >
+                Sim, Descartar
+              </button>
+            </>
+          }
+        />
       </main>
     </div>
   );

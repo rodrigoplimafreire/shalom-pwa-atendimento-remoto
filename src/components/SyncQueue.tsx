@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/database";
 import { supabase } from "../lib/supabase";
+import { ResponsiveModal } from "./ui/ResponsiveModal";
 import {
   CloudUpload,
   CheckCircle2,
@@ -11,6 +12,8 @@ import {
   FileJson,
   Edit3,
   Trash2,
+  AlertTriangle,
+  Info,
 } from "lucide-react";
 
 interface SyncQueueProps {
@@ -21,6 +24,25 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
+  // Estados de Modais
+  const [modalEdicao, setModalEdicao] = useState<{
+    isOpen: boolean;
+    atendimento: any;
+  }>({ isOpen: false, atendimento: null });
+  const [modalExclusao, setModalExclusao] = useState<{
+    isOpen: boolean;
+    atendimento: any;
+  }>({ isOpen: false, atendimento: null });
+
+  // Novo Estado: Modal de Aviso Genérico (Substitui os alerts nativos)
+  const [modalAviso, setModalAviso] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    variant: "default" | "warning" | "danger";
+    icon: React.ReactNode | null;
+  }>({ isOpen: false, title: "", message: "", variant: "default", icon: null });
+
   const atendimentos =
     useLiveQuery(() =>
       db.atendimentos.orderBy("dataAtendimento").reverse().toArray(),
@@ -29,11 +51,23 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
     (a) => a.statusSync === "PENDENTE",
   ).length;
 
-  // FUNÇÃO 1: O FLUXO DA NUVEM (ONLINE)
+  // Helper para acionar a modal de aviso facilmente
+  const mostrarAviso = (
+    title: string,
+    message: string,
+    variant: "default" | "warning" | "danger",
+    icon: React.ReactNode,
+  ) => {
+    setModalAviso({ isOpen: true, title, message, variant, icon });
+  };
+
   const handleSincronizarNuvem = async () => {
     if (!navigator.onLine) {
-      alert(
-        "Você está offline. Use a opção 'Backup Offline' para transferir via Pendrive.",
+      mostrarAviso(
+        "Conexão Indisponível",
+        "Você está offline. Use a opção 'Backup Offline' para transferir via Pendrive ou aguarde conexão com a internet.",
+        "warning",
+        <AlertTriangle className="w-5 h-5" />,
       );
       return;
     }
@@ -109,23 +143,31 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
       }
 
       setSyncStatus(null);
-      alert("Sucesso! Dados enviados para o Servidor Central.");
+      mostrarAviso(
+        "Sincronização Concluída",
+        "Sucesso! Todos os dados foram enviados para o Servidor Central.",
+        "default",
+        <CheckCircle2 className="w-5 h-5" />,
+      );
     } catch (error: any) {
       console.error(error);
-      alert(`Erro na comunicação: ${error.message}`);
+      mostrarAviso(
+        "Erro na Comunicação",
+        `Falha ao sincronizar: ${error.message}`,
+        "danger",
+        <AlertTriangle className="w-5 h-5" />,
+      );
       setSyncStatus(null);
     } finally {
       setIsSyncing(false);
     }
   };
 
-  // FUNÇÃO 2: O FLUXO DA SELVA (OFFLINE)
   const handleExportarLocal = async () => {
     try {
       const pacientes = await db.pacientes.toArray();
       const todosAtendimentos = await db.atendimentos.toArray();
 
-      // Filtra para exportar apenas os pacientes que o voluntário atendeu (evita pesar o arquivo à toa)
       const pacientesIds = new Set(todosAtendimentos.map((a) => a.pacienteId));
       const pacientesFiltrados = pacientes.filter((p) =>
         pacientesIds.has(p.id),
@@ -156,13 +198,44 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
       downloadAnchorNode.click();
       downloadAnchorNode.remove();
 
-      alert(
-        "Arquivo gerado! Entregue este arquivo para o Coordenador via pendrive ou Bluetooth.",
+      mostrarAviso(
+        "Backup Gerado com Sucesso",
+        "Arquivo baixado! Entregue este arquivo para o Coordenador via pendrive ou Bluetooth.",
+        "default",
+        <FileJson className="w-5 h-5" />,
       );
     } catch (error) {
       console.error(error);
-      alert("Houve um erro ao gerar o arquivo local.");
+      mostrarAviso(
+        "Erro na Exportação",
+        "Houve um problema ao tentar gerar o arquivo local.",
+        "danger",
+        <AlertTriangle className="w-5 h-5" />,
+      );
     }
+  };
+
+  const confirmarEdicao = async () => {
+    if (!modalEdicao.atendimento) return;
+    const { atendimento } = modalEdicao;
+    await db.rascunhos.put({
+      id: atendimento.id,
+      pacienteId: atendimento.pacienteId,
+      expedicaoId: atendimento.expedicaoId,
+      especialidade: atendimento.especialidade,
+      publicoAlvo: atendimento.publicoAlvo,
+      ultimaModificacao: Date.now(),
+      dadosParciais: atendimento.payload,
+    });
+    await db.atendimentos.delete(atendimento.id);
+    setModalEdicao({ isOpen: false, atendimento: null });
+    onEditStarted();
+  };
+
+  const confirmarExclusao = async () => {
+    if (!modalExclusao.atendimento) return;
+    await db.atendimentos.delete(modalExclusao.atendimento.id);
+    setModalExclusao({ isOpen: false, atendimento: null });
   };
 
   return (
@@ -180,7 +253,6 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-          {/* BOTÃO OFFLINE */}
           <button
             type="button"
             onClick={handleExportarLocal}
@@ -189,7 +261,6 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
             <FileJson className="w-5 h-5" /> Backup Offline
           </button>
 
-          {/* BOTÃO ONLINE */}
           <button
             type="button"
             onClick={handleSincronizarNuvem}
@@ -267,36 +338,21 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
                     </span>
                   </div>
 
-                  {/* BOTÕES DE CRUD CORRIGIDOS (type="button" e e.preventDefault) */}
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={async (e) => {
+                      onClick={(e) => {
                         e.preventDefault();
                         if (atendimento.statusSync === "SINCRONIZADO") {
-                          alert(
+                          mostrarAviso(
+                            "Edição Bloqueada",
                             "Este atendimento já foi sincronizado com o Servidor Central e não pode mais ser editado localmente.",
+                            "warning",
+                            <Info className="w-5 h-5" />,
                           );
                           return;
                         }
-                        if (
-                          window.confirm(
-                            "Deseja reabrir este atendimento para edição? Ele voltará para a triagem.",
-                          )
-                        ) {
-                          // Lógica Inteligente de Reabertura
-                          await db.rascunhos.put({
-                            id: atendimento.id,
-                            pacienteId: atendimento.pacienteId,
-                            expedicaoId: atendimento.expedicaoId,
-                            especialidade: atendimento.especialidade,
-                            publicoAlvo: atendimento.publicoAlvo,
-                            ultimaModificacao: Date.now(),
-                            dadosParciais: atendimento.payload,
-                          });
-                          await db.atendimentos.delete(atendimento.id);
-                          onEditStarted(); // Dispara a função do pai (App.tsx) que muda a aba para 'triagem' e resgata o rascunho
-                        }
+                        setModalEdicao({ isOpen: true, atendimento });
                       }}
                       className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                       title="Editar Prontuário"
@@ -306,24 +362,9 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
 
                     <button
                       type="button"
-                      onClick={async (e) => {
+                      onClick={(e) => {
                         e.preventDefault();
-                        if (atendimento.statusSync === "SINCRONIZADO") {
-                          if (
-                            !window.confirm(
-                              "ATENÇÃO: Este registro já subiu para a nuvem. Excluir aqui não apagará o dado do Servidor Central. Continuar exclusão local?",
-                            )
-                          )
-                            return;
-                        } else {
-                          if (
-                            !window.confirm(
-                              "ATENÇÃO: Deseja excluir este registro de atendimento permanentemente?",
-                            )
-                          )
-                            return;
-                        }
-                        await db.atendimentos.delete(atendimento.id);
+                        setModalExclusao({ isOpen: true, atendimento });
                       }}
                       className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                       title="Excluir Prontuário"
@@ -337,6 +378,95 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
           )}
         </div>
       </div>
+
+      {/* Modal Genérica para Avisos (Substitui os window.alert) */}
+      <ResponsiveModal
+        isOpen={modalAviso.isOpen}
+        onClose={() => setModalAviso({ ...modalAviso, isOpen: false })}
+        title={modalAviso.title}
+        description={modalAviso.message}
+        icon={modalAviso.icon}
+        variant={modalAviso.variant}
+        footer={
+          <button
+            type="button"
+            onClick={() => setModalAviso({ ...modalAviso, isOpen: false })}
+            className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white shadow-lg transition-colors ${
+              modalAviso.variant === "warning"
+                ? "bg-amber-600 shadow-amber-200 hover:bg-amber-700"
+                : modalAviso.variant === "danger"
+                  ? "bg-red-600 shadow-red-200 hover:bg-red-700"
+                  : "bg-blue-600 shadow-blue-200 hover:bg-blue-700"
+            }`}
+          >
+            Entendido
+          </button>
+        }
+      />
+
+      {/* Modal de Confirmação de Edição */}
+      <ResponsiveModal
+        isOpen={modalEdicao.isOpen}
+        onClose={() => setModalEdicao({ isOpen: false, atendimento: null })}
+        title="Reabrir Prontuário"
+        description="Deseja reabrir este atendimento para edição? O card retornará para a aba de Triagem como um rascunho."
+        icon={<Edit3 className="w-5 h-5" />}
+        variant="default"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                setModalEdicao({ isOpen: false, atendimento: null })
+              }
+              className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={confirmarEdicao}
+              className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-blue-600 shadow-lg shadow-blue-200 hover:bg-blue-700 transition-colors"
+            >
+              Sim, Reabrir
+            </button>
+          </>
+        }
+      />
+
+      {/* Modal de Confirmação de Exclusão */}
+      <ResponsiveModal
+        isOpen={modalExclusao.isOpen}
+        onClose={() => setModalExclusao({ isOpen: false, atendimento: null })}
+        title="Excluir Prontuário Local"
+        description={
+          modalExclusao.atendimento?.statusSync === "SINCRONIZADO"
+            ? "ATENÇÃO: Este registro já subiu para a nuvem. Excluir aqui não apagará o dado do Servidor Central. Continuar exclusão local?"
+            : "Tem certeza que deseja apagar este atendimento permanentemente? Esta ação não pode ser desfeita no seu dispositivo."
+        }
+        icon={<AlertTriangle className="w-5 h-5" />}
+        variant="danger"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() =>
+                setModalExclusao({ isOpen: false, atendimento: null })
+              }
+              className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={confirmarExclusao}
+              className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-red-600 shadow-lg shadow-red-200 hover:bg-red-700 transition-colors"
+            >
+              Sim, Excluir
+            </button>
+          </>
+        }
+      />
     </div>
   );
 }
