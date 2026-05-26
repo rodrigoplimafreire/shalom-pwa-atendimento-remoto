@@ -76,6 +76,7 @@ export default function App() {
   const [modalDescartar, setModalDescartar] = useState(false);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [adminSenha, setAdminSenha] = useState("");
+  const [modalTrocarMissao, setModalTrocarMissao] = useState(false); // NOVO: Estado da modal de troca
 
   // Estados de Login e Setup
   const [loginEmail, setLoginEmail] = useState("");
@@ -337,6 +338,13 @@ export default function App() {
     }
   };
 
+  // NOVO: Função para limpar a configuração local e trocar a expedição
+  const confirmarTrocaMissao = async () => {
+    await db.configuracao.clear();
+    await db.voluntarios.clear();
+    window.location.reload();
+  };
+
   if (isCarregando)
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-400 font-bold uppercase tracking-widest text-xs animate-pulse">
@@ -371,7 +379,7 @@ export default function App() {
             <div className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Missão Oficial
+                  Expedição Oficial
                 </label>
                 <select
                   value={missaoSelecionada}
@@ -428,7 +436,7 @@ export default function App() {
               Prontuário APH
             </h1>
             <p className="text-sm text-slate-500 mt-2">
-              Acesso ao prontuário da missão{" "}
+              Acesso ao prontuário da expedição{" "}
               <strong className="text-slate-800">{expedicaoAtiva.id}</strong>
             </p>
           </div>
@@ -455,14 +463,26 @@ export default function App() {
               </button>
             </div>
           </form>
-          <div className="mt-8 pt-6 border-t border-slate-100 text-center">
+
+          <div className="mt-8 pt-6 border-t border-slate-100 text-center flex flex-col gap-3">
             <p className="text-xs font-medium text-slate-500">
               Acesso de Coordenação?{" "}
               <button
+                type="button"
                 onClick={() => setModalAdmin(true)}
                 className="font-bold text-blue-600 hover:text-blue-700 hover:underline transition-all"
               >
                 Clique aqui
+              </button>
+            </p>
+            <p className="text-xs font-medium text-slate-500">
+              Selecionou a expedição errada?{" "}
+              <button
+                type="button"
+                onClick={() => setModalTrocarMissao(true)}
+                className="font-bold text-red-500 hover:text-red-600 hover:underline transition-all"
+              >
+                Configurar novamente
               </button>
             </p>
           </div>
@@ -476,7 +496,7 @@ export default function App() {
             setAdminSenha("");
           }}
           title="Acesso da Coordenação"
-          description="Insira a senha mestra para acessar a Estação de Comando da missão."
+          description="Insira a senha mestra para acessar a Estação de Comando da expedição."
           icon={<Lock className="w-5 h-5" />}
           footer={
             <>
@@ -516,6 +536,34 @@ export default function App() {
             />
           </div>
         </ResponsiveModal>
+
+        {/* NOVA MODAL: Confirmação de Troca de Expedição */}
+        <ResponsiveModal
+          isOpen={modalTrocarMissao}
+          onClose={() => setModalTrocarMissao(false)}
+          title="Alterar Expedição"
+          description={`Você está configurado atualmente na expedição ${expedicaoAtiva.id}. Tem certeza que deseja descartar esta configuração? Isso apagará a lista atual de voluntários autorizados neste dispositivo.`}
+          icon={<AlertTriangle className="w-5 h-5" />}
+          variant="danger"
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setModalTrocarMissao(false)}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmarTrocaMissao}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-red-600 shadow-lg shadow-red-200 hover:bg-red-700 transition-colors"
+              >
+                Sim, Trocar Expedição
+              </button>
+            </>
+          }
+        />
       </div>
     );
   }
