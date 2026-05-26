@@ -38,7 +38,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
 
   const debounceTimer = useRef<NodeJS.Timeout | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
-  const [safeToSubmit, setSafeToSubmit] = useState(false); // <--- ESTADO DA TRAVA
+  const [safeToSubmit, setSafeToSubmit] = useState(false);
 
   useEffect(() => {
     const subscription = watch((value) => {
@@ -70,7 +70,6 @@ export const FormEngine: React.FC<FormEngineProps> = ({
 
   const isLastStep = currentStep === pages.length - 1;
 
-  // EFEITO ANTI-GHOST CLICK: Bloqueia o botão submit por 400ms ao chegar na última aba
   useEffect(() => {
     if (isLastStep) {
       setSafeToSubmit(false);
@@ -94,8 +93,106 @@ export const FormEngine: React.FC<FormEngineProps> = ({
     return [];
   };
 
+  const getTabName = (pageFields: FormFieldSchema[], index: number) => {
+    const firstField = pageFields[0];
+    if (!firstField) return `Parte ${index + 1}`;
+    const id = firstField.id;
+
+    if (id.startsWith("med_qp") || id.startsWith("med_hda")) return "Anamnese";
+    if (id.startsWith("med_rev_")) return "Sintomas";
+    if (id.startsWith("med_ectoscopia") || id.startsWith("med_exfis_"))
+      return "Ex. Físico";
+    if (id.startsWith("med_mulher_")) return "S. Mulher";
+    if (id.startsWith("med_hipotese") || id.startsWith("med_exames"))
+      return "Diagnóstico";
+    if (id.startsWith("med_conduta") || id.startsWith("med_encaminhamentos"))
+      return "Conduta";
+
+    if (
+      id.startsWith("enf_sinais_") ||
+      id.startsWith("enf_avaliacao_") ||
+      id.startsWith("enf_higiene")
+    )
+      return "Avaliação";
+    if (id.startsWith("enf_parto") || id.startsWith("enf_cartao_"))
+      return "Histórico Inf.";
+    if (
+      id.startsWith("enf_hist_") ||
+      id.startsWith("enf_uso_") ||
+      id.startsWith("enf_alergias")
+    )
+      return "Histórico";
+    if (id.startsWith("enf_queixas_") || id.startsWith("enf_hidratacao_"))
+      return "Sintomas";
+    if (id.startsWith("enf_alim_") || id.startsWith("enf_aleitamento"))
+      return "Nutrição";
+    if (
+      id.startsWith("enf_elim_") ||
+      id.startsWith("enf_sono") ||
+      id.startsWith("enf_sinais_alerta")
+    )
+      return "Rotina/Alerta";
+
+    if (
+      id.startsWith("as_participa") ||
+      id.startsWith("as_endereco") ||
+      id.startsWith("as_tipo_moradia")
+    )
+      return "Moradia";
+    if (
+      id.startsWith("as_irmaos") ||
+      id.startsWith("as_agua") ||
+      id.startsWith("as_banheiro")
+    )
+      return "Saneamento";
+    if (id.startsWith("as_sit_")) return "Socioeconômico";
+    if (
+      id.startsWith("as_beneficio") ||
+      id.startsWith("as_vulnerabilidades") ||
+      id.startsWith("as_necessita")
+    )
+      return "Vulnerabilidades";
+
+    if (id.startsWith("odo_escovacao") || id.startsWith("odo_caries"))
+      return "Avaliação Bucal";
+    if (id.startsWith("odo_achados") || id.startsWith("odo_aplicacao"))
+      return "Conduta Clínica";
+    if (id.startsWith("odo_protese") || id.startsWith("odo_encaminhamento"))
+      return "Conclusão";
+    if (
+      id.startsWith("nutri_avaliacao") ||
+      id.startsWith("nutri_peso") ||
+      id.startsWith("nutri_ped")
+    )
+      return "Antropometria";
+    if (
+      id.startsWith("nutri_refeicoes") ||
+      id.startsWith("nutri_freq") ||
+      id.startsWith("nutri_seletividade")
+    )
+      return "Hábitos Alim.";
+    if (id.startsWith("nutri_sinais") || id.startsWith("nutri_conduta"))
+      return "Conduta";
+    if (
+      id.startsWith("psi_humor") ||
+      id.startsWith("psi_queixas") ||
+      id.startsWith("psi_sono")
+    )
+      return "Estado Mental";
+    if (
+      id.startsWith("psi_interacao") ||
+      id.startsWith("psi_violencia") ||
+      id.startsWith("psi_necessita")
+    )
+      return "Fatores Risco";
+    if (id.startsWith("farm_")) return "Dispensação";
+    if (id.startsWith("fin_")) return "Finalização";
+
+    return `Etapa ${index + 1}`;
+  };
+
   const handleTabClick = async (targetIndex: number, e: React.MouseEvent) => {
-    e.preventDefault(); // Intercepta o clique para evitar submit fantasma
+    e.preventDefault();
     if (targetIndex < currentStep) {
       setCurrentStep(targetIndex);
       return;
@@ -108,7 +205,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
   };
 
   const handleNext = async (e: React.MouseEvent) => {
-    e.preventDefault(); // Intercepta o clique para evitar submit fantasma
+    e.preventDefault();
     const currentFieldIds = pages[currentStep].map((f) => f.id);
     const fixedFields = getFixedFieldsToValidate();
 
@@ -120,7 +217,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
   };
 
   const handlePrev = (e: React.MouseEvent) => {
-    e.preventDefault(); // Intercepta o clique
+    e.preventDefault();
     if (currentStep > 0) {
       setCurrentStep((prev) => prev - 1);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -129,7 +226,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
 
   if (activeFields.length === 0) {
     return (
-      <div className="p-12 text-center text-slate-500 text-sm bg-slate-50 rounded-2xl border border-slate-200 border-dashed">
+      <div className="p-4 sm:p-12 text-center text-slate-500 text-sm bg-slate-50 rounded-2xl border border-slate-200 border-dashed">
         Nenhum campo dinâmico configurado para {specialty}.
       </div>
     );
@@ -147,9 +244,11 @@ export const FormEngine: React.FC<FormEngineProps> = ({
   ];
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden h-full">
-      <header className="px-8 py-5 border-b border-slate-100 flex justify-between items-center bg-white">
-        <h3 className="text-lg font-black text-slate-800 tracking-tight">
+    // Adicionado w-full e min-w-0 para evitar que o conteúdo expanda a section além da tela
+    <section className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden h-full w-full min-w-0">
+      {/* Ajuste de padding para px-4 sm:px-6 md:px-8 */}
+      <header className="px-4 sm:px-6 md:px-8 py-4 sm:py-5 border-b border-slate-100 flex flex-wrap gap-3 justify-between items-center bg-white">
+        <h3 className="text-base sm:text-lg font-black text-slate-800 tracking-tight">
           Registro Clínico
         </h3>
         <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full uppercase tracking-widest flex items-center gap-1.5">
@@ -157,22 +256,27 @@ export const FormEngine: React.FC<FormEngineProps> = ({
         </span>
       </header>
 
-      <nav className="flex overflow-x-auto border-b border-slate-100 bg-slate-50/50 scrollbar-hide px-4">
-        {pages.map((_, index) => (
-          <button
-            key={index}
-            type="button"
-            onClick={(e) => handleTabClick(index, e)}
-            className={`px-6 py-4 text-xs font-bold whitespace-nowrap border-b-2 transition-all duration-300 ${
-              currentStep === index
-                ? "border-blue-600 text-blue-700 bg-blue-50/50"
-                : "border-transparent text-slate-400 hover:text-slate-700 hover:bg-slate-100/50"
-            }`}
-          >
-            Seção {index + 1}
-          </button>
-        ))}
-      </nav>
+      <div className="relative border-b border-slate-100 bg-slate-50/50 w-full">
+        <div className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-slate-50 to-transparent pointer-events-none z-10"></div>
+        <div className="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-slate-50 to-transparent pointer-events-none z-10"></div>
+
+        <nav className="flex flex-wrap items-center gap-2 px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+          {pages.map((pageFields, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={(e) => handleTabClick(index, e)}
+              className={`px-4 py-2 text-[11px] font-bold uppercase tracking-wider rounded-full transition-all duration-300 ${
+                currentStep === index
+                  ? "bg-blue-600 text-white shadow-md shadow-blue-200"
+                  : "bg-white text-slate-500 border border-slate-200 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50"
+              }`}
+            >
+              {getTabName(pageFields, index)}
+            </button>
+          ))}
+        </nav>
+      </div>
 
       <form
         onSubmit={handleSubmit(onSubmit)}
@@ -186,19 +290,19 @@ export const FormEngine: React.FC<FormEngineProps> = ({
         }}
         className="flex flex-col flex-1 relative"
       >
-        <div className="p-8 flex-1">
-          <div className="flex flex-col gap-8 animate-in fade-in duration-300">
-            {/* INJEÇÃO 1: ESTRUTURA RÍGIDA ENFERMAGEM */}
+        {/* Ajuste de padding no form container principal */}
+        <div className="p-4 sm:p-6 md:p-8 flex-1">
+          <div className="flex flex-col gap-6 sm:gap-8 animate-in fade-in duration-300">
             {specialty === "Enfermagem" && currentStep === 0 && (
-              <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm">
-                <div className="flex items-center gap-2 mb-6">
+              <div className="p-4 sm:p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm">
+                <div className="flex items-center gap-2 mb-4 sm:mb-6">
                   <Activity className="w-5 h-5 text-blue-600" />
-                  <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">
+                  <h4 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-widest">
                     Indicadores de Saúde Base
                   </h4>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
                   {targetAudience === "child" && (
                     <>
                       <div>
@@ -235,7 +339,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
                     <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2 ml-1">
                       Vacinação em dia? *
                     </label>
-                    <div className="flex gap-4">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
                       <label className="flex-1 flex items-center gap-2 p-3 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-blue-400 transition-all">
                         <input
                           type="radio"
@@ -264,17 +368,17 @@ export const FormEngine: React.FC<FormEngineProps> = ({
               </div>
             )}
 
-            {/* INJEÇÃO 2: ESTRUTURA RÍGIDA MEDICINA */}
             {specialty === "Medicina" && currentStep === 0 && (
-              <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm">
-                <div className="flex items-center gap-2 mb-6">
+              <div className="p-4 sm:p-6 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm">
+                <div className="flex items-center gap-2 mb-4 sm:mb-6">
                   <Stethoscope className="w-5 h-5 text-blue-600" />
-                  <h4 className="text-sm font-black text-slate-800 uppercase tracking-widest">
+                  <h4 className="text-xs sm:text-sm font-black text-slate-800 uppercase tracking-widest">
                     Diagnóstico (Painel Epidemiológico) *
                   </h4>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                {/* Grid ajustado de grid-cols-2 para col-1 no mobile para textos muito longos */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                   {doencasPrevalentes.map((doenca) => (
                     <label
                       key={doenca}
@@ -302,8 +406,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
               </div>
             )}
 
-            {/* RENDERIZAÇÃO DINÂMICA DO SCHEMA */}
-            <div className="grid grid-cols-1 gap-y-8">
+            <div className="grid grid-cols-1 gap-y-6 sm:gap-y-8">
               {pages[currentStep].map((field) => (
                 <div key={field.id} className="bg-white">
                   <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-2 ml-1">
@@ -319,7 +422,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
                     <input
                       type={field.type}
                       {...register(field.id, { required: field.required })}
-                      className={`w-full px-5 py-3.5 bg-slate-50 border rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all ${errors[field.id] ? "border-red-300 bg-red-50 focus:ring-red-500" : "border-slate-200"}`}
+                      className={`w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-slate-50 border rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all ${errors[field.id] ? "border-red-300 bg-red-50 focus:ring-red-500" : "border-slate-200"}`}
                       placeholder={`Digite a resposta...`}
                     />
                   )}
@@ -328,7 +431,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
                     <textarea
                       {...register(field.id, { required: field.required })}
                       rows={4}
-                      className={`w-full px-5 py-3.5 bg-slate-50 border rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-y ${errors[field.id] ? "border-red-300 bg-red-50 focus:ring-red-500" : "border-slate-200"}`}
+                      className={`w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-slate-50 border rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-y ${errors[field.id] ? "border-red-300 bg-red-50 focus:ring-red-500" : "border-slate-200"}`}
                       placeholder={`Descreva em detalhes...`}
                     />
                   )}
@@ -336,7 +439,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
                   {field.type === "select" && field.options && (
                     <select
                       {...register(field.id, { required: field.required })}
-                      className={`w-full px-5 py-3.5 bg-slate-50 border rounded-xl text-sm font-bold text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none ${errors[field.id] ? "border-red-300 bg-red-50 focus:ring-red-500" : "border-slate-200"}`}
+                      className={`w-full px-4 sm:px-5 py-3 sm:py-3.5 bg-slate-50 border rounded-xl text-sm font-bold text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all appearance-none ${errors[field.id] ? "border-red-300 bg-red-50 focus:ring-red-500" : "border-slate-200"}`}
                     >
                       <option value="">Selecione...</option>
                       {field.options.map((opt) => (
@@ -349,7 +452,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
 
                   {field.type === "radio" && field.options && (
                     <div
-                      className={`flex flex-wrap gap-x-6 gap-y-3 pt-2 ${errors[field.id] ? "p-3 border border-red-200 rounded-xl bg-red-50/50" : ""}`}
+                      className={`flex flex-wrap gap-x-4 sm:gap-x-6 gap-y-3 pt-2 ${errors[field.id] ? "p-3 border border-red-200 rounded-xl bg-red-50/50" : ""}`}
                     >
                       {field.options.map((opt) => (
                         <label
@@ -408,16 +511,16 @@ export const FormEngine: React.FC<FormEngineProps> = ({
           </div>
         </div>
 
-        {/* FOOTER REFATORADO */}
-        <footer className="px-8 py-5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between mt-auto">
-          <div className="flex-1 flex items-center gap-6">
+        {/* FOOTER REFATORADO: Flexível em mobile, usando flex-col e empilhamento dos botões  */}
+        <footer className="px-4 sm:px-6 md:px-8 py-4 sm:py-5 bg-slate-50/80 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-4 justify-between mt-auto">
+          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-6">
             <button
               type="button"
               onClick={handlePrev}
               disabled={currentStep === 0}
-              className={`flex items-center gap-2 px-6 py-3.5 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${
+              className={`flex justify-center items-center gap-2 w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-[11px] uppercase tracking-widest transition-all ${
                 currentStep === 0
-                  ? "opacity-0 pointer-events-none"
+                  ? "hidden sm:flex opacity-0 pointer-events-none"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
               }`}
             >
@@ -425,7 +528,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
             </button>
 
             {specialty === "Medicina" && isLastStep && (
-              <label className="flex items-center gap-3 cursor-pointer group bg-white px-4 py-2 border border-slate-200 rounded-xl hover:border-blue-400 transition-all has-checked:border-blue-500 has-checked:bg-blue-50">
+              <label className="flex items-center justify-center sm:justify-start gap-3 cursor-pointer group bg-white px-4 py-3 sm:py-2 border border-slate-200 rounded-xl hover:border-blue-400 transition-all w-full sm:w-auto has-checked:border-blue-500 has-checked:bg-blue-50">
                 <input
                   type="checkbox"
                   {...register("encaminhado_telemedicina")}
@@ -438,12 +541,12 @@ export const FormEngine: React.FC<FormEngineProps> = ({
             )}
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-3">
             {isLastStep ? (
               <button
                 type="submit"
                 disabled={!safeToSubmit}
-                className={`flex items-center gap-2 px-8 py-3.5 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest transition-all ${
+                className={`flex justify-center items-center gap-2 w-full sm:w-auto px-8 py-3.5 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest transition-all ${
                   !safeToSubmit
                     ? "bg-slate-300 cursor-wait shadow-none"
                     : "bg-blue-600 shadow-lg shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5"
@@ -460,7 +563,7 @@ export const FormEngine: React.FC<FormEngineProps> = ({
               <button
                 type="button"
                 onClick={handleNext}
-                className="flex items-center gap-2 px-8 py-3.5 bg-slate-800 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest shadow hover:bg-slate-900 hover:-translate-y-0.5 transition-all"
+                className="flex justify-center items-center gap-2 w-full sm:w-auto px-8 py-3.5 bg-slate-800 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest shadow hover:bg-slate-900 hover:-translate-y-0.5 transition-all"
               >
                 Continuar <ArrowRight className="w-4 h-4" />
               </button>
