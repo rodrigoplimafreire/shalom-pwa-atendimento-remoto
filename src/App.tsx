@@ -245,7 +245,7 @@ export default function App() {
       await carregarConfiguracaoLocal();
       mostrarAviso(
         "Provisionamento Concluído",
-        `Tablet preparado com sucesso para a expedição ${missaoInfo?.nome || missaoSelecionada}.`,
+        `Dispositivo preparado com sucesso para a expedição ${missaoInfo?.nome || missaoSelecionada}.`,
         "default",
         <CheckCircle2 className="w-5 h-5" />,
       );
@@ -268,7 +268,7 @@ export default function App() {
       if (!sucesso) {
         mostrarAviso(
           "Acesso Negado",
-          "O e-mail informado não está autorizado a acessar este tablet. Verifique com a coordenação.",
+          "O e-mail informado não está autorizado a acessar este dispositivo. Verifique com a coordenação.",
           "danger",
           <AlertTriangle className="w-5 h-5" />,
         );
@@ -431,7 +431,7 @@ export default function App() {
             <div className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Missão Oficial
+                  Expedição Oficial
                 </label>
                 <select
                   value={missaoSelecionada}
@@ -457,7 +457,9 @@ export default function App() {
                 disabled={isProvisioning || !missaoSelecionada}
                 className={`w-full py-4 text-white text-sm font-bold rounded-full transition-all mt-4 flex justify-center ${isProvisioning || !missaoSelecionada ? "bg-slate-300 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-200"}`}
               >
-                {isProvisioning ? "Baixando Dados..." : "Provisionar Tablet"}
+                {isProvisioning
+                  ? "Baixando Dados..."
+                  : "Provisionar Dispositivo"}
               </button>
             </div>
           </form>
@@ -513,7 +515,7 @@ export default function App() {
               Prontuário APH
             </h1>
             <p className="text-sm text-slate-500 mt-2">
-              Acesso ao prontuário da missão{" "}
+              Acesso ao prontuário da expedição{" "}
               <strong className="text-slate-800">{expedicaoAtiva.id}</strong>
             </p>
           </div>
@@ -553,7 +555,7 @@ export default function App() {
               </button>
             </p>
             <p className="text-xs font-medium text-slate-500">
-              Selecionou a missão errada?{" "}
+              Selecionou a expedição errada?{" "}
               <button
                 type="button"
                 onClick={() => setModalTrocarMissao(true)}
@@ -598,7 +600,7 @@ export default function App() {
             setAdminSenha("");
           }}
           title="Acesso da Coordenação"
-          description="Insira a senha mestra para acessar a Estação de Comando da missão."
+          description="Insira a senha mestra para acessar a Estação de Comando da expedição."
           icon={<Lock className="w-5 h-5" />}
           footer={
             <>
@@ -639,12 +641,12 @@ export default function App() {
           </div>
         </ResponsiveModal>
 
-        {/* NOVA MODAL: Confirmação de Troca de Missão */}
+        {/* NOVA MODAL: Confirmação de Troca de Expedição */}
         <ResponsiveModal
           isOpen={modalTrocarMissao}
           onClose={() => setModalTrocarMissao(false)}
           title="Alterar Expedição"
-          description={`Você está configurado atualmente na missão ${expedicaoAtiva.id}. Tem certeza que deseja descartar esta configuração? Isso apagará a lista atual de voluntários autorizados neste dispositivo.`}
+          description={`Você está configurado atualmente na expedição ${expedicaoAtiva.id}. Tem certeza que deseja descartar esta configuração? Isso apagará a lista atual de voluntários autorizados neste dispositivo.`}
           icon={<AlertTriangle className="w-5 h-5" />}
           variant="danger"
           footer={
@@ -661,7 +663,7 @@ export default function App() {
                 onClick={confirmarTrocaMissao}
                 className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-red-600 shadow-lg shadow-red-200 hover:bg-red-700 transition-colors"
               >
-                Sim, Trocar Missão
+                Sim, Trocar Expedição
               </button>
             </>
           }

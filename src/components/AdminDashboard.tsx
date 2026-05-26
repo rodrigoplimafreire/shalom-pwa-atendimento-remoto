@@ -482,7 +482,8 @@ const ImportTab = () => {
         <Database className="w-5 h-5 text-blue-600" /> Ingestão de Dados (JSON)
       </h3>
       <p className="text-sm text-slate-500 mb-8">
-        Arraste os arquivos de backup extraídos dos tablets dos voluntários.
+        Arraste os arquivos de backup extraídos dos dispositivos dos
+        voluntários.
       </p>
       <input
         type="file"
@@ -603,7 +604,7 @@ const SettingsTab = () => {
               <UserPlus className="w-5 h-5 text-blue-600" /> Gestão de Acesso
             </h3>
             <p className="text-xs font-medium text-slate-500 mt-1">
-              Apenas os listados abaixo conseguirão acessar o tablet.
+              Apenas os listados abaixo conseguirão acessar o dispositivo.
             </p>
           </header>
           <div className="p-6 md:p-8">
@@ -706,7 +707,7 @@ const SettingsTab = () => {
           <div className="p-8">
             <div className="bg-slate-50 rounded-xl p-5 border border-slate-200 mb-8">
               <p className="text-[10px] font-bold text-slate-500 uppercase">
-                Código da Missão
+                Código da Expedição
               </p>
               <p className="text-2xl font-black text-slate-800 uppercase">
                 {expedicao?.id || "---"}
@@ -724,7 +725,7 @@ const SettingsTab = () => {
               </button>
               <p className="text-[11px] text-slate-500 mb-4">
                 Exporte o backup acima antes de encerrar a expedição e formatar
-                os tablets.
+                os dispositivos.
               </p>
               <button
                 onClick={() => setModalFormat(true)}
@@ -778,7 +779,7 @@ const SettingsTab = () => {
           setConfirmText("");
         }}
         title="Formatação do Dispositivo"
-        description="ATENÇÃO: Você já exportou o Backup Mestre? Todos os pacientes, atendimentos e equipe serão apagados deste tablet permanentemente."
+        description="ATENÇÃO: Você já exportou o Backup Mestre? Todos os pacientes, atendimentos e equipe serão apagados deste dispositivo permanentemente."
         icon={<AlertTriangle className="w-5 h-5" />}
         variant="danger"
         footer={

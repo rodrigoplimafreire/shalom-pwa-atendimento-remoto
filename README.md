@@ -26,7 +26,7 @@ A aplicação foi construída para operar primariamente offline, acumulando os a
 
 - **Motor de Regras Clínicas:** As interfaces de coleta são geradas dinamicamente com base na especialidade selecionada, evitando o carregamento de componentes desnecessários na memória do dispositivo móvel.
 - **Fila de Sincronização (Outbox Pattern):** Os atendimentos concluídos são empacotados em payloads JSON e isolados em uma fila de espera segura no banco local.
-- **Ciclo de Vida do Turno:** Controle estrito de sessão para evitar vazamento de dados de pacientes entre diferentes profissionais que compartilham o mesmo tablet.
+- **Ciclo de Vida do Turno:** Controle estrito de sessão para evitar vazamento de dados de pacientes entre diferentes profissionais que compartilham o mesmo dispositivo.
 - **Zero-State Inteligente:** Motor de busca local (autocomplete) integrado à criação de novos pacientes para reduzir o atrito na entrada de dados.
 
 ---

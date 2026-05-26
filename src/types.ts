@@ -21,7 +21,7 @@ export type PublicoAlvo = "adulto" | "crianca";
 // NOVAS ENTIDADES DE GOVERNANÇA
 export interface Expedicao {
   id: string; // Ex: MAD-2026
-  nome: string; // Ex: Missão Madagascar 2026
+  nome: string; // Ex: Expedição Madagascar 2026
 }
 
 export interface Voluntario {
