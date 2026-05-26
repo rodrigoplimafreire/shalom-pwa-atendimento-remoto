@@ -25,6 +25,7 @@ import {
   Clock,
   UserPlus,
   Lock,
+  CheckCircle2,
 } from "lucide-react";
 
 export const calcularIdade = (dataNascimento: string): number => {
@@ -76,7 +77,16 @@ export default function App() {
   const [modalDescartar, setModalDescartar] = useState(false);
   const [modalAdmin, setModalAdmin] = useState(false);
   const [adminSenha, setAdminSenha] = useState("");
-  const [modalTrocarMissao, setModalTrocarMissao] = useState(false); // NOVO: Estado da modal de troca
+  const [modalTrocarMissao, setModalTrocarMissao] = useState(false);
+
+  // NOVO: Estado da Modal de Avisos Genéricos
+  const [modalAviso, setModalAviso] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    variant: "default" | "warning" | "danger";
+    icon: React.ReactNode | null;
+  }>({ isOpen: false, title: "", message: "", variant: "default", icon: null });
 
   // Estados de Login e Setup
   const [loginEmail, setLoginEmail] = useState("");
@@ -151,6 +161,16 @@ export default function App() {
     tempServico !== servico ||
     tempLocalidade !== localidade;
 
+  // Helper para disparar a modal de aviso
+  const mostrarAviso = (
+    title: string,
+    message: string,
+    variant: "default" | "warning" | "danger",
+    icon: React.ReactNode,
+  ) => {
+    setModalAviso({ isOpen: true, title, message, variant, icon });
+  };
+
   useEffect(() => {
     const init = async () => {
       await carregarConfiguracaoLocal();
@@ -223,11 +243,19 @@ export default function App() {
         );
       }
       await carregarConfiguracaoLocal();
-      alert(
-        `Tablet provisionado para ${missaoInfo?.nome || missaoSelecionada}.`,
+      mostrarAviso(
+        "Provisionamento Concluído",
+        `Tablet preparado com sucesso para a expedição ${missaoInfo?.nome || missaoSelecionada}.`,
+        "default",
+        <CheckCircle2 className="w-5 h-5" />,
       );
     } catch (error: any) {
-      alert(`Erro: ${error.message}`);
+      mostrarAviso(
+        "Erro no Provisionamento",
+        `Ocorreu um erro: ${error.message}`,
+        "danger",
+        <AlertTriangle className="w-5 h-5" />,
+      );
     } finally {
       setIsProvisioning(false);
     }
@@ -237,13 +265,25 @@ export default function App() {
     e.preventDefault();
     if (loginEmail) {
       const sucesso = await loginComEmail(loginEmail);
-      if (!sucesso) alert("E-mail não autorizado para esta expedição.");
+      if (!sucesso) {
+        mostrarAviso(
+          "Acesso Negado",
+          "O e-mail informado não está autorizado a acessar este tablet. Verifique com a coordenação.",
+          "danger",
+          <AlertTriangle className="w-5 h-5" />,
+        );
+      }
     }
   };
 
   const handleLogout = () => {
     if (rascunhoId) {
-      alert("Conclua o atendimento primeiro.");
+      mostrarAviso(
+        "Ação Bloqueada",
+        "Você precisa finalizar o atendimento atual ou descartá-lo antes de sair do sistema.",
+        "warning",
+        <AlertTriangle className="w-5 h-5" />,
+      );
       return;
     }
     setLoginEmail("");
@@ -258,8 +298,11 @@ export default function App() {
       !tempServico ||
       !tempLocalidade
     ) {
-      alert(
-        "Por favor, preencha todos os campos obrigatórios da base de dados.",
+      mostrarAviso(
+        "Dados Incompletos",
+        "Por favor, preencha todos os campos obrigatórios da base de dados do paciente.",
+        "warning",
+        <AlertTriangle className="w-5 h-5" />,
       );
       return;
     }
@@ -312,7 +355,12 @@ export default function App() {
       setEditMode(false);
       setActiveTab("queue");
     } catch (e) {
-      alert("Erro.");
+      mostrarAviso(
+        "Erro de Salvamento",
+        "Ocorreu um erro interno ao tentar salvar o atendimento.",
+        "danger",
+        <AlertTriangle className="w-5 h-5" />,
+      );
     }
   };
 
@@ -334,11 +382,15 @@ export default function App() {
       setModalAdmin(false);
       setAdminSenha("");
     } else {
-      alert("Senha incorreta.");
+      mostrarAviso(
+        "Acesso Negado",
+        "A senha da coordenação está incorreta.",
+        "danger",
+        <AlertTriangle className="w-5 h-5" />,
+      );
     }
   };
 
-  // NOVO: Função para limpar a configuração local e trocar a expedição
   const confirmarTrocaMissao = async () => {
     await db.configuracao.clear();
     await db.voluntarios.clear();
@@ -379,7 +431,7 @@ export default function App() {
             <div className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Expedição Oficial
+                  Missão Oficial
                 </label>
                 <select
                   value={missaoSelecionada}
@@ -410,6 +462,31 @@ export default function App() {
             </div>
           </form>
         </div>
+
+        {/* Modal Genérica de Avisos */}
+        <ResponsiveModal
+          isOpen={modalAviso.isOpen}
+          onClose={() => setModalAviso({ ...modalAviso, isOpen: false })}
+          title={modalAviso.title}
+          description={modalAviso.message}
+          icon={modalAviso.icon}
+          variant={modalAviso.variant}
+          footer={
+            <button
+              type="button"
+              onClick={() => setModalAviso({ ...modalAviso, isOpen: false })}
+              className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white shadow-lg transition-colors ${
+                modalAviso.variant === "warning"
+                  ? "bg-amber-600 shadow-amber-200 hover:bg-amber-700"
+                  : modalAviso.variant === "danger"
+                    ? "bg-red-600 shadow-red-200 hover:bg-red-700"
+                    : "bg-blue-600 shadow-blue-200 hover:bg-blue-700"
+              }`}
+            >
+              Entendido
+            </button>
+          }
+        />
       </div>
     );
   }
@@ -436,7 +513,7 @@ export default function App() {
               Prontuário APH
             </h1>
             <p className="text-sm text-slate-500 mt-2">
-              Acesso ao prontuário da expedição{" "}
+              Acesso ao prontuário da missão{" "}
               <strong className="text-slate-800">{expedicaoAtiva.id}</strong>
             </p>
           </div>
@@ -476,7 +553,7 @@ export default function App() {
               </button>
             </p>
             <p className="text-xs font-medium text-slate-500">
-              Selecionou a expedição errada?{" "}
+              Selecionou a missão errada?{" "}
               <button
                 type="button"
                 onClick={() => setModalTrocarMissao(true)}
@@ -488,6 +565,31 @@ export default function App() {
           </div>
         </div>
 
+        {/* Modal Genérica de Avisos */}
+        <ResponsiveModal
+          isOpen={modalAviso.isOpen}
+          onClose={() => setModalAviso({ ...modalAviso, isOpen: false })}
+          title={modalAviso.title}
+          description={modalAviso.message}
+          icon={modalAviso.icon}
+          variant={modalAviso.variant}
+          footer={
+            <button
+              type="button"
+              onClick={() => setModalAviso({ ...modalAviso, isOpen: false })}
+              className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white shadow-lg transition-colors ${
+                modalAviso.variant === "warning"
+                  ? "bg-amber-600 shadow-amber-200 hover:bg-amber-700"
+                  : modalAviso.variant === "danger"
+                    ? "bg-red-600 shadow-red-200 hover:bg-red-700"
+                    : "bg-blue-600 shadow-blue-200 hover:bg-blue-700"
+              }`}
+            >
+              Entendido
+            </button>
+          }
+        />
+
         {/* Modal de Admin */}
         <ResponsiveModal
           isOpen={modalAdmin}
@@ -496,7 +598,7 @@ export default function App() {
             setAdminSenha("");
           }}
           title="Acesso da Coordenação"
-          description="Insira a senha mestra para acessar a Estação de Comando da expedição."
+          description="Insira a senha mestra para acessar a Estação de Comando da missão."
           icon={<Lock className="w-5 h-5" />}
           footer={
             <>
@@ -537,12 +639,12 @@ export default function App() {
           </div>
         </ResponsiveModal>
 
-        {/* NOVA MODAL: Confirmação de Troca de Expedição */}
+        {/* NOVA MODAL: Confirmação de Troca de Missão */}
         <ResponsiveModal
           isOpen={modalTrocarMissao}
           onClose={() => setModalTrocarMissao(false)}
           title="Alterar Expedição"
-          description={`Você está configurado atualmente na expedição ${expedicaoAtiva.id}. Tem certeza que deseja descartar esta configuração? Isso apagará a lista atual de voluntários autorizados neste dispositivo.`}
+          description={`Você está configurado atualmente na missão ${expedicaoAtiva.id}. Tem certeza que deseja descartar esta configuração? Isso apagará a lista atual de voluntários autorizados neste dispositivo.`}
           icon={<AlertTriangle className="w-5 h-5" />}
           variant="danger"
           footer={
@@ -559,7 +661,7 @@ export default function App() {
                 onClick={confirmarTrocaMissao}
                 className="w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white bg-red-600 shadow-lg shadow-red-200 hover:bg-red-700 transition-colors"
               >
-                Sim, Trocar Expedição
+                Sim, Trocar Missão
               </button>
             </>
           }
@@ -793,6 +895,31 @@ export default function App() {
       </div>
 
       <main className="flex-1 p-4 md:p-8">
+        {/* Modal Genérica de Avisos (Nível de Aplicação Principal) */}
+        <ResponsiveModal
+          isOpen={modalAviso.isOpen}
+          onClose={() => setModalAviso({ ...modalAviso, isOpen: false })}
+          title={modalAviso.title}
+          description={modalAviso.message}
+          icon={modalAviso.icon}
+          variant={modalAviso.variant}
+          footer={
+            <button
+              type="button"
+              onClick={() => setModalAviso({ ...modalAviso, isOpen: false })}
+              className={`w-full sm:w-auto px-6 py-3 rounded-xl font-bold text-xs uppercase tracking-widest text-white shadow-lg transition-colors ${
+                modalAviso.variant === "warning"
+                  ? "bg-amber-600 shadow-amber-200 hover:bg-amber-700"
+                  : modalAviso.variant === "danger"
+                    ? "bg-red-600 shadow-red-200 hover:bg-red-700"
+                    : "bg-blue-600 shadow-blue-200 hover:bg-blue-700"
+              }`}
+            >
+              Entendido
+            </button>
+          }
+        />
+
         {activeTab === "form" && !rascunhoId && (
           <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4">
             {!pacienteSelecionadoId && !isCriandoNovo && (
@@ -1105,7 +1232,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. TELA DE RECUPERAÇÃO DE RASCUNHO (Agora com ResponsiveModal) */}
+        {/* 2. TELA DE RECUPERAÇÃO DE RASCUNHO */}
         {activeTab === "form" && rascunhoId && bloqueioRascunho && (
           <div className="max-w-md mx-auto mt-20 text-center animate-in fade-in zoom-in-95">
             <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
