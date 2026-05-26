@@ -1,6 +1,6 @@
-# Pacis Prontuário: PWA de Atendimento de Saúde em Áreas Remotas
+# Shalom Prontuário Remoto: PWA de Atendimento de Saúde em Áreas Remotas
 
-O Pacis Prontuário é uma aplicação web progressiva (PWA) projetada sob o paradigma **Local-First**. O objetivo do sistema é permitir que profissionais da saúde (Assistência Social, Enfermagem, Medicina, Odontologia, Nutrição e Psicologia) realizem registros clínicos completos durante expedições em áreas remotas, sem qualquer dependência de conexão com a internet.
+O Shalom Prontuário Remoto é uma aplicação web progressiva (PWA) projetada sob o paradigma **Local-First**. O objetivo do sistema é permitir que profissionais da saúde (Assistência Social, Enfermagem, Medicina, Odontologia, Nutrição e Psicologia) realizem registros clínicos completos durante expedições em áreas remotas, sem qualquer dependência de conexão com a internet.
 
 ## Autoria e Engenharia
 
