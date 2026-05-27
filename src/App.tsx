@@ -676,19 +676,21 @@ export default function App() {
     return <AdminDashboard onLogout={() => setIsAdminAuth(false)} />;
 
   const renderBaseForm = (isSidebarContext = false) => (
-    <div className={`space-y-6 ${isSidebarContext ? "" : "p-8"}`}>
-      <div className="flex items-center gap-3 p-4 bg-blue-50/50 border border-blue-100 rounded-xl mb-6">
+    <div
+      className={`space-y-6 w-full min-w-0 ${isSidebarContext ? "" : "p-8"}`}
+    >
+      <div className="flex items-center gap-3 p-4 bg-blue-50/50 border border-blue-100 rounded-xl mb-6 w-full min-w-0">
         <Stethoscope className="w-5 h-5 text-blue-600 shrink-0" />
-        <div>
-          <p className="text-[9px] font-bold text-blue-500 uppercase tracking-widest">
+        <div className="min-w-0">
+          <p className="text-[9px] font-bold text-blue-500 uppercase tracking-widest truncate">
             Especialidade
           </p>
-          <p className="text-sm font-black text-blue-900">
+          <p className="text-sm font-black text-blue-900 truncate">
             {profissionalAtivo?.especialidade}
           </p>
         </div>
       </div>
-      <div>
+      <div className="w-full min-w-0">
         <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
           Nome Completo do Paciente *
         </label>
@@ -702,13 +704,13 @@ export default function App() {
         />
       </div>
       <div
-        className={
+        className={`w-full min-w-0 ${
           isSidebarContext
             ? "grid grid-cols-2 gap-4"
             : "grid grid-cols-1 md:grid-cols-2 gap-6"
-        }
+        }`}
       >
-        <div>
+        <div className="min-w-0">
           <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
             Nascimento *
           </label>
@@ -720,7 +722,7 @@ export default function App() {
             className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
             Sexo *
           </label>
@@ -737,13 +739,13 @@ export default function App() {
         </div>
       </div>
       <div
-        className={
+        className={`w-full min-w-0 ${
           isSidebarContext
             ? "flex flex-col gap-4"
             : "grid grid-cols-1 md:grid-cols-2 gap-6"
-        }
+        }`}
       >
-        <div>
+        <div className="min-w-0">
           <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
             Vínculo Institucional *
           </label>
@@ -759,7 +761,7 @@ export default function App() {
             <option value="Nenhum">Nenhum (Comunidade Aberta)</option>
           </select>
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 ml-1">
             Localidade / Aldeia *
           </label>
@@ -775,21 +777,21 @@ export default function App() {
       </div>
 
       {tempDataNascimento && (
-        <div className="w-full px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-between animate-in fade-in slide-in-from-top-2 mt-4">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center">
+        <div className="w-full min-w-0 px-5 py-3.5 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-between animate-in fade-in slide-in-from-top-2 mt-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center shrink-0">
               <Activity className="w-4 h-4" />
             </div>
-            <div>
-              <p className="text-[10px] font-bold text-blue-500 uppercase tracking-widest">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold text-blue-500 uppercase tracking-widest truncate">
                 Perfil Identificado
               </p>
-              <p className="text-sm font-black text-blue-900">
+              <p className="text-sm font-black text-blue-900 truncate">
                 {calcularIdade(tempDataNascimento)} anos
               </p>
             </div>
           </div>
-          <span className="bg-white text-blue-700 border border-blue-200 text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase tracking-widest shadow-sm">
+          <span className="bg-white text-blue-700 border border-blue-200 text-[10px] font-bold px-3 py-1.5 rounded-lg uppercase tracking-widest shadow-sm shrink-0">
             {calcularPublicoAlvo(calcularIdade(tempDataNascimento)) ===
             "crianca"
               ? "Pediatria"
@@ -799,12 +801,12 @@ export default function App() {
       )}
 
       <div
-        className={`pt-4 flex ${isSidebarContext ? "flex-col gap-3" : "justify-end"}`}
+        className={`pt-4 flex w-full min-w-0 ${isSidebarContext ? "flex-col gap-3" : "justify-end"}`}
       >
         {isSidebarContext && (
           <button
             onClick={() => setEditMode(false)}
-            className="px-6 py-3 text-[11px] font-bold text-slate-500 hover:bg-slate-100 rounded-xl uppercase transition-all tracking-widest"
+            className="px-6 py-3 text-[11px] font-bold text-slate-500 hover:bg-slate-100 rounded-xl uppercase transition-all tracking-widest w-full min-w-0"
           >
             Cancelar
           </button>
@@ -812,7 +814,7 @@ export default function App() {
         <button
           onClick={handleIniciarTriagemNovo}
           disabled={rascunhoId ? !isDadosBaseAlterados : false}
-          className={`px-8 py-3.5 text-[11px] font-bold rounded-xl uppercase tracking-widest transition-all shadow-lg ${!rascunhoId || isDadosBaseAlterados ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}
+          className={`px-8 py-3.5 text-[11px] font-bold rounded-xl uppercase tracking-widest transition-all shadow-lg w-full sm:w-auto min-w-0 truncate ${!rascunhoId || isDadosBaseAlterados ? "bg-blue-600 text-white shadow-blue-200 hover:bg-blue-700 hover:-translate-y-0.5" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}
         >
           {rascunhoId
             ? isDadosBaseAlterados
@@ -826,7 +828,7 @@ export default function App() {
 
   return (
     <div className="flex flex-col min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[#f8fafc] font-sans text-slate-900">
-      <nav className="flex items-center justify-between px-6 lg:px-10 py-3 bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+      <nav className="flex items-center justify-between px-6 lg:px-10 py-3 bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm w-full">
         <div className="flex items-center gap-3">
           <img src="/logo-aph.svg" alt="APH" className="w-10 h-10" />
           <div className="hidden md:block">
@@ -881,7 +883,7 @@ export default function App() {
         </div>
       </nav>
 
-      <div className="md:hidden flex border-b border-slate-200 bg-white">
+      <div className="md:hidden flex border-b border-slate-200 bg-white w-full">
         <button
           onClick={() => setActiveTab("form")}
           className={`flex-1 py-3 text-[10px] font-bold uppercase tracking-widest border-b-2 ${activeTab === "form" ? "text-blue-600 border-blue-600 bg-blue-50/30" : "text-slate-400 border-transparent"}`}
@@ -896,7 +898,8 @@ export default function App() {
         </button>
       </div>
 
-      <main className="flex-1 p-4 md:p-8">
+      {/* Corta-fogo App 1: w-full min-w-0 e overflow-x-hidden no container principal */}
+      <main className="flex-1 p-4 md:p-8 w-full min-w-0 overflow-x-hidden">
         {/* Modal Genérica de Avisos (Nível de Aplicação Principal) */}
         <ResponsiveModal
           isOpen={modalAviso.isOpen}
@@ -923,14 +926,14 @@ export default function App() {
         />
 
         {activeTab === "form" && !rascunhoId && (
-          <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+          <div className="max-w-4xl mx-auto animate-in fade-in slide-in-from-bottom-4 w-full min-w-0">
             {!pacienteSelecionadoId && !isCriandoNovo && (
-              <div className="space-y-6">
-                <div className="bg-white p-10 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden">
+              <div className="space-y-6 w-full min-w-0">
+                <div className="bg-white p-6 sm:p-10 rounded-3xl border border-slate-200 shadow-sm relative overflow-hidden w-full min-w-0">
                   <div className="absolute top-0 right-0 -mr-8 -mt-8 w-48 h-48 bg-blue-50 rounded-full blur-3xl pointer-events-none"></div>
 
-                  <div className="relative z-10 max-w-2xl mx-auto text-center">
-                    <h2 className="text-2xl font-black text-slate-800 tracking-tight mb-3">
+                  <div className="relative z-10 max-w-2xl mx-auto text-center w-full min-w-0">
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight mb-3">
                       Quem você vai atender agora?
                     </h2>
                     <p className="text-sm text-slate-500 font-medium mb-8">
@@ -938,13 +941,13 @@ export default function App() {
                       cadastro.
                     </p>
 
-                    <div className="relative">
+                    <div className="relative w-full min-w-0">
                       <Search className="w-6 h-6 absolute left-5 top-4 text-slate-400" />
                       <input
                         type="text"
                         value={buscaNome}
                         onChange={(e) => setBuscaNome(e.target.value)}
-                        placeholder="Digite o nome completo do paciente..."
+                        placeholder="Digite o nome completo..."
                         className="w-full pl-14 pr-6 py-4 bg-slate-50 border border-slate-200 rounded-2xl text-base font-bold focus:bg-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-800 shadow-inner"
                       />
                     </div>
@@ -952,21 +955,21 @@ export default function App() {
                 </div>
 
                 {buscaNome.length <= 2 && (
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 animate-in fade-in zoom-in-95">
-                    <div className="md:col-span-5">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 animate-in fade-in zoom-in-95 w-full min-w-0">
+                    <div className="md:col-span-5 w-full min-w-0">
                       <div
                         onClick={() => {
                           setIsCriandoNovo(true);
                           setTempNome("");
                         }}
-                        className="h-full bg-blue-600 p-8 rounded-3xl text-white shadow-lg shadow-blue-900/20 cursor-pointer hover:-translate-y-1 transition-all group relative overflow-hidden flex flex-col justify-between border border-blue-500"
+                        className="h-full bg-blue-600 p-6 sm:p-8 rounded-3xl text-white shadow-lg shadow-blue-900/20 cursor-pointer hover:-translate-y-1 transition-all group relative overflow-hidden flex flex-col justify-between border border-blue-500 w-full min-w-0"
                       >
                         <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10 transition-transform group-hover:scale-110"></div>
-                        <div className="relative z-10">
+                        <div className="relative z-10 w-full min-w-0">
                           <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm mb-6 border border-white/20">
                             <UserPlus className="w-6 h-6 text-white" />
                           </div>
-                          <h3 className="text-xl font-black tracking-tight mb-2">
+                          <h3 className="text-xl font-black tracking-tight mb-2 truncate">
                             Novo Cadastro
                           </h3>
                           <p className="text-sm text-blue-100 font-medium leading-relaxed">
@@ -980,15 +983,15 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="md:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 md:p-8 flex flex-col">
+                    <div className="md:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 flex flex-col w-full min-w-0">
                       <div className="flex items-center gap-3 mb-6 border-b border-slate-50 pb-4">
-                        <Clock className="w-5 h-5 text-blue-600" />
-                        <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                        <Clock className="w-5 h-5 text-blue-600 shrink-0" />
+                        <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest truncate">
                           Últimos acessos neste dispositivo
                         </h3>
                       </div>
 
-                      <div className="flex-1 flex flex-col justify-center">
+                      <div className="flex-1 flex flex-col justify-center w-full min-w-0">
                         {(() => {
                           const pacientesRecentesIds = Array.from(
                             new Set(
@@ -1013,30 +1016,30 @@ export default function App() {
                           }
 
                           return (
-                            <ul className="divide-y divide-slate-100">
+                            <ul className="divide-y divide-slate-100 w-full min-w-0">
                               {pacientesRecentes.map((p) => (
                                 <li
                                   key={p!.id}
-                                  className="py-3 px-2 flex items-center justify-between hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group"
+                                  className="py-3 px-2 flex items-center justify-between hover:bg-slate-50 rounded-xl cursor-pointer transition-colors group w-full min-w-0"
                                   onClick={() =>
                                     setPacienteSelecionadoId(p!.id)
                                   }
                                 >
-                                  <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center font-black text-sm border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                                  <div className="flex items-center gap-4 min-w-0">
+                                    <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center font-black text-sm border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors shrink-0">
                                       {p!.nome.charAt(0)}
                                     </div>
-                                    <div>
-                                      <p className="text-sm font-bold text-slate-800 capitalize">
+                                    <div className="min-w-0">
+                                      <p className="text-sm font-bold text-slate-800 capitalize truncate">
                                         {p!.nome}
                                       </p>
-                                      <p className="text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-widest">
+                                      <p className="text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-widest truncate">
                                         {calcularIdade(p!.dataNascimento)} anos
                                         • {p!.servico}
                                       </p>
                                     </div>
                                   </div>
-                                  <span className="text-slate-300 group-hover:text-blue-600 transition-colors">
+                                  <span className="text-slate-300 group-hover:text-blue-600 transition-colors shrink-0 ml-2">
                                     &rarr;
                                   </span>
                                 </li>
@@ -1050,9 +1053,9 @@ export default function App() {
                 )}
 
                 {buscaNome.length > 2 && (
-                  <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-4">
-                    <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
-                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2">
+                  <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-top-4 w-full min-w-0">
+                    <div className="p-4 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center w-full min-w-0">
+                      <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest ml-2 truncate">
                         Resultados Encontrados ({pacientesFiltrados.length})
                       </p>
                       <button
@@ -1060,13 +1063,13 @@ export default function App() {
                           setIsCriandoNovo(true);
                           setTempNome(buscaNome);
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-blue-100 border border-blue-100 transition-colors"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-blue-100 border border-blue-100 transition-colors shrink-0"
                       >
-                        <Plus className="w-3.5 h-3.5" /> Novo Cadastro
+                        <Plus className="w-3.5 h-3.5" /> Novo
                       </button>
                     </div>
                     {pacientesFiltrados.length === 0 ? (
-                      <div className="p-12 text-center">
+                      <div className="p-12 text-center w-full min-w-0">
                         <UserCircle className="w-12 h-12 text-slate-300 mx-auto mb-4" />
                         <p className="text-sm font-medium text-slate-500 mb-6">
                           Nenhum paciente encontrado com este nome na base de
@@ -1077,34 +1080,34 @@ export default function App() {
                             setIsCriandoNovo(true);
                             setTempNome(buscaNome);
                           }}
-                          className="px-6 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-md hover:bg-blue-700 transition-all"
+                          className="px-6 py-3 bg-blue-600 text-white rounded-xl text-xs font-bold uppercase tracking-widest shadow-md hover:bg-blue-700 transition-all w-full sm:w-auto"
                         >
                           Cadastrar Paciente Agora
                         </button>
                       </div>
                     ) : (
-                      <ul className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto">
+                      <ul className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto w-full min-w-0">
                         {pacientesFiltrados.map((p) => (
                           <li
                             key={p.id}
-                            className="p-4 flex items-center justify-between hover:bg-slate-50 cursor-pointer transition-colors group"
+                            className="p-4 flex flex-col sm:flex-row sm:items-center justify-between hover:bg-slate-50 cursor-pointer transition-colors group w-full min-w-0 gap-3"
                             onClick={() => setPacienteSelecionadoId(p.id)}
                           >
-                            <div className="flex items-center gap-4">
-                              <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center font-bold text-slate-600 group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors">
+                            <div className="flex items-center gap-4 min-w-0">
+                              <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center font-bold text-slate-600 group-hover:bg-blue-100 group-hover:text-blue-600 transition-colors shrink-0">
                                 {p.nome.charAt(0)}
                               </div>
-                              <div>
-                                <p className="text-sm font-bold text-slate-800 capitalize">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-800 capitalize truncate">
                                   {p.nome}
                                 </p>
-                                <p className="text-[10px] font-bold text-slate-400 mt-0.5">
+                                <p className="text-[10px] font-bold text-slate-400 mt-0.5 truncate">
                                   {calcularIdade(p.dataNascimento)} anos •{" "}
                                   {p.servico}
                                 </p>
                               </div>
                             </div>
-                            <button className="px-4 py-2 text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 rounded-lg uppercase tracking-widest group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <button className="px-4 py-2 text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-100 rounded-lg uppercase tracking-widest group-hover:bg-blue-600 group-hover:text-white transition-colors w-full sm:w-auto shrink-0">
                               Abrir Prontuário
                             </button>
                           </li>
@@ -1117,80 +1120,86 @@ export default function App() {
             )}
 
             {pacienteSelecionado && (
-              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row">
-                <div className="w-full md:w-1/3 bg-slate-50 border-r border-slate-200 p-8 flex flex-col">
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:flex-row w-full min-w-0">
+                <div className="w-full md:w-1/3 bg-slate-50 border-r border-slate-200 p-6 sm:p-8 flex flex-col min-w-0">
                   <button
                     onClick={() => setPacienteSelecionadoId(null)}
                     className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-8 hover:text-blue-600 transition-colors w-fit"
                   >
                     <ArrowLeft className="w-4 h-4" /> Voltar à Busca
                   </button>
-                  <div className="w-20 h-20 bg-white border-2 border-slate-200 rounded-full flex items-center justify-center font-black text-2xl text-slate-400 mb-4 shadow-sm">
+                  <div className="w-20 h-20 bg-white border-2 border-slate-200 rounded-full flex items-center justify-center font-black text-2xl text-slate-400 mb-4 shadow-sm shrink-0">
                     {pacienteSelecionado.nome.charAt(0).toUpperCase()}
                   </div>
-                  <h2 className="text-xl font-black text-slate-800 leading-tight capitalize mb-1">
+                  <h2 className="text-xl font-black text-slate-800 leading-tight capitalize mb-1 truncate">
                     {pacienteSelecionado.nome}
                   </h2>
-                  <p className="text-sm font-medium text-slate-500 mb-8">
+                  <p className="text-sm font-medium text-slate-500 mb-8 truncate">
                     {calcularIdade(pacienteSelecionado.dataNascimento)} anos •{" "}
                     {pacienteSelecionado.sexo}
                   </p>
-                  <div className="space-y-4 mb-8 flex-1">
-                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium">
-                      <Calendar className="w-4 h-4 text-slate-400" />{" "}
-                      {new Date(
-                        pacienteSelecionado.dataNascimento,
-                      ).toLocaleDateString()}
+                  <div className="space-y-4 mb-8 flex-1 min-w-0">
+                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium min-w-0">
+                      <Calendar className="w-4 h-4 text-slate-400 shrink-0" />{" "}
+                      <span className="truncate">
+                        {new Date(
+                          pacienteSelecionado.dataNascimento,
+                        ).toLocaleDateString()}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium">
-                      <MapPin className="w-4 h-4 text-slate-400" />{" "}
-                      {pacienteSelecionado.localidade}
+                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium min-w-0">
+                      <MapPin className="w-4 h-4 text-slate-400 shrink-0" />{" "}
+                      <span className="truncate">
+                        {pacienteSelecionado.localidade}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium">
-                      <Stethoscope className="w-4 h-4 text-slate-400" />{" "}
-                      {pacienteSelecionado.servico}
+                    <div className="flex items-center gap-3 text-sm text-slate-600 font-medium min-w-0">
+                      <Stethoscope className="w-4 h-4 text-slate-400 shrink-0" />{" "}
+                      <span className="truncate">
+                        {pacienteSelecionado.servico}
+                      </span>
                     </div>
                   </div>
                   <button
                     onClick={handleIniciarEvolucaoExistente}
-                    className="w-full py-4 bg-blue-600 text-white font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-blue-700 hover:-translate-y-0.5 shadow-lg shadow-blue-200 transition-all flex justify-center gap-2 items-center"
+                    className="w-full py-4 bg-blue-600 text-white font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-blue-700 hover:-translate-y-0.5 shadow-lg shadow-blue-200 transition-all flex justify-center gap-2 items-center shrink-0"
                   >
                     <Plus className="w-4 h-4" /> Nova Evolução
                   </button>
                 </div>
 
-                <div className="w-full md:w-2/3 p-8 bg-white">
-                  <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-8 flex items-center gap-2">
-                    <History className="w-5 h-5 text-blue-600" /> Histórico
-                    Clínico
+                <div className="w-full md:w-2/3 p-6 sm:p-8 bg-white min-w-0">
+                  <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-8 flex items-center gap-2 truncate">
+                    <History className="w-5 h-5 text-blue-600 shrink-0" />{" "}
+                    Histórico Clínico
                   </h3>
                   {historicoPaciente.length === 0 ? (
-                    <div className="p-8 text-center text-slate-400 font-medium border border-dashed border-slate-200 rounded-2xl bg-slate-50">
+                    <div className="p-8 text-center text-slate-400 font-medium border border-dashed border-slate-200 rounded-2xl bg-slate-50 w-full min-w-0">
                       Nenhuma evolução registrada para este paciente.
                     </div>
                   ) : (
-                    <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-linear-to-b before:from-transparent before:via-slate-200 before:to-transparent">
+                    <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-linear-to-b before:from-transparent before:via-slate-200 before:to-transparent w-full min-w-0">
                       {historicoPaciente.map((atend) => (
                         <div
                           key={atend.id}
-                          className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active"
+                          className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active w-full min-w-0"
                         >
                           <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-blue-50 text-blue-600 shadow shrink-0 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2 z-10">
                             <Activity className="w-4 h-4" />
                           </div>
-                          <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-2xl border border-slate-100 bg-white shadow-sm hover:border-blue-200 transition-colors">
-                            <div className="flex items-center justify-between mb-2">
-                              <span className="text-[9px] font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded">
+                          <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-2xl border border-slate-100 bg-white shadow-sm hover:border-blue-200 transition-colors min-w-0">
+                            <div className="flex items-center justify-between mb-2 gap-2">
+                              <span className="text-[9px] font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded truncate">
                                 {atend.especialidade}
                               </span>
-                              <span className="text-[10px] font-bold text-slate-400">
+                              <span className="text-[10px] font-bold text-slate-400 shrink-0">
                                 {new Date(
                                   atend.dataAtendimento,
                                 ).toLocaleDateString()}
                               </span>
                             </div>
-                            <p className="text-xs font-medium text-slate-600 flex items-center gap-1.5 mt-2">
-                              <UserCircle className="w-3 h-3 text-slate-400" />{" "}
+                            <p className="text-xs font-medium text-slate-600 flex items-center gap-1.5 mt-2 truncate">
+                              <UserCircle className="w-3 h-3 text-slate-400 shrink-0" />{" "}
                               Dr(a). {atend.profissionalNome}
                             </p>
                           </div>
@@ -1203,18 +1212,18 @@ export default function App() {
             )}
 
             {isCriandoNovo && !pacienteSelecionado && (
-              <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 overflow-hidden">
-                <div className="bg-blue-600 px-8 py-6 text-white flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
+              <div className="bg-white rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100 overflow-hidden w-full min-w-0">
+                <div className="bg-blue-600 px-6 sm:px-8 py-6 text-white flex items-center justify-between w-full min-w-0">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-12 h-12 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm shrink-0">
                       <UserCircle className="w-6 h-6 text-white" />
                     </div>
-                    <div>
-                      <h2 className="text-xl font-black tracking-tight uppercase">
+                    <div className="min-w-0">
+                      <h2 className="text-lg sm:text-xl font-black tracking-tight uppercase truncate">
                         Novo Cadastro
                       </h2>
-                      <p className="text-[11px] text-blue-200 font-bold uppercase tracking-widest mt-1">
-                        Preencha os dados base para iniciar
+                      <p className="text-[10px] sm:text-[11px] text-blue-200 font-bold uppercase tracking-widest mt-1 truncate">
+                        Preencha os dados base
                       </p>
                     </div>
                   </div>
@@ -1223,7 +1232,7 @@ export default function App() {
                       setIsCriandoNovo(false);
                       setBuscaNome("");
                     }}
-                    className="text-white/70 hover:text-white text-xs font-bold uppercase tracking-widest"
+                    className="text-white/70 hover:text-white text-xs font-bold uppercase tracking-widest shrink-0 ml-2"
                   >
                     Cancelar
                   </button>
@@ -1234,29 +1243,28 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. TELA DE RECUPERAÇÃO DE RASCUNHO */}
         {activeTab === "form" && rascunhoId && bloqueioRascunho && (
-          <div className="max-w-md mx-auto mt-20 text-center animate-in fade-in zoom-in-95">
+          <div className="max-w-md mx-auto mt-20 text-center animate-in fade-in zoom-in-95 w-full min-w-0">
             <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner">
               <Activity className="w-8 h-8" />
             </div>
-            <h2 className="text-xl font-black text-slate-800 mb-2 tracking-tight">
+            <h2 className="text-xl font-black text-slate-800 mb-2 tracking-tight px-4">
               Atendimento em Andamento
             </h2>
-            <p className="text-slate-500 text-sm mb-8 font-medium">
+            <p className="text-slate-500 text-sm mb-8 font-medium px-4">
               Você possui um prontuário na sua mesa que não foi finalizado.
               Deseja retomar a triagem de onde parou ou descartar os dados?
             </p>
-            <div className="flex items-center justify-center gap-4">
+            <div className="flex items-center justify-center gap-4 flex-col sm:flex-row px-4 w-full">
               <button
                 onClick={() => setModalDescartar(true)}
-                className="px-6 py-3.5 bg-white text-red-600 border border-red-200 font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-red-50 hover:border-red-300 transition-all"
+                className="w-full sm:w-auto px-6 py-3.5 bg-white text-red-600 border border-red-200 font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-red-50 hover:border-red-300 transition-all"
               >
                 Descartar
               </button>
               <button
                 onClick={() => setBloqueioRascunho(false)}
-                className="px-6 py-3.5 bg-blue-600 text-white font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 hover:-translate-y-0.5 transition-all"
+                className="w-full sm:w-auto px-6 py-3.5 bg-blue-600 text-white font-bold text-[11px] uppercase tracking-widest rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 hover:-translate-y-0.5 transition-all"
               >
                 Retomar Prontuário
               </button>
@@ -1264,51 +1272,52 @@ export default function App() {
           </div>
         )}
 
-        {/* 3. ATENDIMENTO EM ANDAMENTO (FormEngine) */}
+        {/* Corta-fogo App 2: max-w-7xl, w-full e min-w-0 no contêiner principal da triagem */}
         {activeTab === "form" && rascunhoId && !bloqueioRascunho && (
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl mx-auto w-full min-w-0">
             {!publicoAlvo || !profissionalAtivo ? (
-              <div className="p-8 text-center text-red-600 bg-red-50 border border-red-200 rounded-xl font-medium text-sm animate-in fade-in zoom-in-95">
+              <div className="p-8 text-center text-red-600 bg-red-50 border border-red-200 rounded-xl font-medium text-sm animate-in fade-in zoom-in-95 w-full min-w-0">
                 <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-red-500" />
                 Inconsistência de dados detectada (Memória corrompida). Por
                 favor, clique em "Descartar" e inicie um novo atendimento.
                 <div className="mt-4">
                   <button
                     onClick={() => setModalDescartar(true)}
-                    className="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-xs uppercase tracking-widest hover:bg-red-700"
+                    className="px-4 py-2 bg-red-600 text-white rounded-lg font-bold text-xs uppercase tracking-widest hover:bg-red-700 w-full sm:w-auto"
                   >
                     Descartar Prontuário Travado
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="grid lg:grid-cols-12 gap-8 items-start">
-                <aside className="lg:col-span-4 lg:sticky lg:top-28 animate-in slide-in-from-left-8">
-                  <div className="bg-linear-to-br from-blue-600 to-blue-800 rounded-3xl p-8 text-white shadow-xl shadow-blue-900/20 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10"></div>
+              // Corta-fogo App 3: w-full e min-w-0 no GRID principal
+              <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-start w-full min-w-0">
+                <aside className="lg:col-span-4 lg:sticky lg:top-28 animate-in slide-in-from-left-8 w-full min-w-0">
+                  <div className="bg-linear-to-br from-blue-600 to-blue-800 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-blue-900/20 relative overflow-hidden w-full box-border">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10 pointer-events-none"></div>
                     {!editMode ? (
-                      <div className="relative z-10">
-                        <div className="flex items-center gap-4 mb-6">
-                          <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center text-xl font-black shadow-inner border border-white/30 backdrop-blur-sm">
+                      <div className="relative z-10 w-full min-w-0">
+                        <div className="flex items-center gap-4 mb-6 min-w-0">
+                          <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center text-xl font-black shadow-inner border border-white/30 backdrop-blur-sm shrink-0">
                             {nome.charAt(0).toUpperCase()}
                           </div>
-                          <div>
-                            <h2 className="text-lg font-bold tracking-tight capitalize">
+                          <div className="min-w-0">
+                            <h2 className="text-lg font-bold tracking-tight capitalize truncate">
                               {nome}
                             </h2>
-                            <p className="text-[10px] font-medium text-blue-200 uppercase tracking-widest mt-1">
+                            <p className="text-[10px] font-medium text-blue-200 uppercase tracking-widest mt-1 truncate">
                               ID: #{rascunhoId.split("-")[0]}
                             </p>
                           </div>
                         </div>
-                        <div className="space-y-4 mb-8">
-                          <div>
-                            <p className="text-[9px] font-bold text-blue-300 uppercase tracking-widest mb-1">
+                        <div className="space-y-4 mb-8 w-full min-w-0">
+                          <div className="w-full min-w-0">
+                            <p className="text-[9px] font-bold text-blue-300 uppercase tracking-widest mb-1 truncate">
                               Idade e Perfil
                             </p>
-                            <p className="text-sm font-semibold flex items-center gap-2">
+                            <p className="text-sm font-semibold flex items-center gap-2 truncate">
                               {calcularIdade(dataNascimento)} anos{" "}
-                              <span className="w-1 h-1 bg-blue-400 rounded-full"></span>{" "}
+                              <span className="w-1 h-1 bg-blue-400 rounded-full shrink-0"></span>{" "}
                               {publicoAlvo === "crianca"
                                 ? "Pediatria"
                                 : "Adulto"}
@@ -1317,15 +1326,16 @@ export default function App() {
                         </div>
                         <button
                           onClick={() => setEditMode(true)}
-                          className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest border border-white/20 transition-all backdrop-blur-sm"
+                          className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold rounded-xl uppercase tracking-widest border border-white/20 transition-all backdrop-blur-sm truncate"
                         >
-                          <Edit3 className="w-3.5 h-3.5" /> Editar Dados Base
+                          <Edit3 className="w-3.5 h-3.5 shrink-0" /> Editar
+                          Dados Base
                         </button>
                       </div>
                     ) : (
-                      <div className="relative z-10 bg-white text-slate-800 -m-8 p-6 rounded-3xl shadow-2xl">
-                        <h3 className="text-sm font-black mb-4 flex items-center gap-2 uppercase tracking-widest">
-                          <UserCircle className="w-4 h-4 text-blue-600" />{" "}
+                      <div className="relative z-10 bg-white text-slate-800 -m-6 sm:-m-8 p-6 rounded-3xl shadow-2xl w-[calc(100%+3rem)] sm:w-[calc(100%+4rem)] box-border">
+                        <h3 className="text-sm font-black mb-4 flex items-center gap-2 uppercase tracking-widest truncate">
+                          <UserCircle className="w-4 h-4 text-blue-600 shrink-0" />{" "}
                           Editar Perfil
                         </h3>
                         {renderBaseForm(true)}
@@ -1333,7 +1343,8 @@ export default function App() {
                     )}
                   </div>
                 </aside>
-                <main className="lg:col-span-8 animate-in slide-in-from-right-8">
+                {/* Corta-fogo App 4: w-full e min-w-0 no MAIN que segura o FormEngine */}
+                <main className="lg:col-span-8 animate-in slide-in-from-right-8 w-full min-w-0 flex flex-col">
                   <FormEngine
                     key={`${publicoAlvo}-${profissionalAtivo.especialidade}`}
                     specialty={profissionalAtivo.especialidade}
@@ -1348,16 +1359,14 @@ export default function App() {
           </div>
         )}
 
-        {/* 4. ABA DO PAINEL DE SINCRONIZAÇÃO */}
         {activeTab === "queue" && (
-          <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4">
+          <div className="max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-4 w-full min-w-0">
             <SyncQueue onEditStarted={() => setActiveTab("form")} />
           </div>
         )}
 
         <InstallPrompt />
 
-        {/* Modal de Descarte de Rascunho */}
         <ResponsiveModal
           isOpen={modalDescartar}
           onClose={() => setModalDescartar(false)}
