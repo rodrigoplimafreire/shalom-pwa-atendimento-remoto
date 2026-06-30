@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../db/database";
-import { supabase } from "../lib/supabase";
+import { usePacisStore } from "../store";
 import { ResponsiveModal } from "./ui/ResponsiveModal";
 import {
   CloudUpload,
+  CloudDownload,
   CheckCircle2,
   Clock,
   Activity,
@@ -22,7 +23,11 @@ interface SyncQueueProps {
 
 export function SyncQueue({ onEditStarted }: SyncQueueProps) {
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isReceiving, setIsReceiving] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+
+  const receberDaNuvem = usePacisStore((s) => s.receberDaNuvem);
+  const transmitirParaNuvem = usePacisStore((s) => s.transmitirParaNuvem);
 
   // Estados de Modais
   const [modalEdicao, setModalEdicao] = useState<{
@@ -73,74 +78,10 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
     }
 
     setIsSyncing(true);
-    setSyncStatus("Preparando dados...");
+    setSyncStatus("Transmitindo para o Servidor Central...");
 
     try {
-      const configuracao = await db.configuracao.toArray();
-      const voluntarios = await db.voluntarios.toArray();
-      const pacientes = await db.pacientes.toArray();
-      const todosAtendimentos = await db.atendimentos.toArray();
-
-      if (configuracao.length > 0) {
-        setSyncStatus("Sincronizando expedição...");
-        const { error } = await supabase
-          .from("expedicoes")
-          .upsert({ id: configuracao[0].id, nome: configuracao[0].nome });
-        if (error) throw error;
-      }
-
-      if (voluntarios.length > 0) {
-        setSyncStatus("Atualizando equipe...");
-        const { error } = await supabase.from("voluntarios").upsert(
-          voluntarios.map((v) => ({
-            id: v.id,
-            email: v.email,
-            nome: v.nome,
-            especialidade: v.especialidade,
-          })),
-        );
-        if (error) throw error;
-      }
-
-      if (pacientes.length > 0) {
-        setSyncStatus("Enviando pacientes...");
-        const { error } = await supabase.from("pacientes").upsert(
-          pacientes.map((p) => ({
-            id: p.id,
-            expedicao_id: p.expedicaoId,
-            nome: p.nome,
-            data_nascimento: p.dataNascimento,
-            sexo: p.sexo,
-            criado_em: p.criadoEm,
-          })),
-        );
-        if (error) throw error;
-      }
-
-      if (todosAtendimentos.length > 0) {
-        setSyncStatus("Subindo prontuários...");
-        const { error } = await supabase.from("atendimentos").upsert(
-          todosAtendimentos.map((a) => ({
-            id: a.id,
-            expedicao_id: a.expedicaoId,
-            paciente_id: a.pacienteId,
-            especialidade: a.especialidade,
-            publico_alvo: a.publicoAlvo,
-            data_atendimento: a.dataAtendimento,
-            payload: a.payload,
-            profissional_id: a.profissionalId,
-            profissional_nome: a.profissionalNome,
-          })),
-        );
-        if (error) throw error;
-
-        setSyncStatus("Finalizando...");
-        await Promise.all(
-          todosAtendimentos.map((a) =>
-            db.atendimentos.update(a.id, { statusSync: "SINCRONIZADO" }),
-          ),
-        );
-      }
+      await transmitirParaNuvem();
 
       setSyncStatus(null);
       mostrarAviso(
@@ -160,6 +101,44 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
       setSyncStatus(null);
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleReceberDaNuvem = async () => {
+    if (!navigator.onLine) {
+      mostrarAviso(
+        "Conexão Indisponível",
+        "Você está offline. É necessário internet para receber os dados atualizados do Servidor Central.",
+        "warning",
+        <AlertTriangle className="w-5 h-5" />,
+      );
+      return;
+    }
+
+    setIsReceiving(true);
+    setSyncStatus("Recebendo do Servidor Central...");
+
+    try {
+      const { novosPacientes, novosAtendimentos } = await receberDaNuvem();
+
+      setSyncStatus(null);
+      mostrarAviso(
+        "Dados Recebidos",
+        `Sincronização concluída. ${novosPacientes} novo(s) paciente(s) e ${novosAtendimentos} prontuário(s) adicionados a este dispositivo.`,
+        "default",
+        <CheckCircle2 className="w-5 h-5" />,
+      );
+    } catch (error: any) {
+      console.error(error);
+      mostrarAviso(
+        "Erro na Comunicação",
+        `Falha ao receber dados: ${error.message}`,
+        "danger",
+        <AlertTriangle className="w-5 h-5" />,
+      );
+      setSyncStatus(null);
+    } finally {
+      setIsReceiving(false);
     }
   };
 
@@ -255,6 +234,28 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
         <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
           <button
             type="button"
+            onClick={handleReceberDaNuvem}
+            disabled={isReceiving || isSyncing}
+            className={`flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-xs font-bold uppercase tracking-widest transition-all shadow-sm border ${
+              isReceiving
+                ? "bg-emerald-400 text-white border-emerald-400 cursor-not-allowed"
+                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-emerald-600 hover:border-emerald-200"
+            }`}
+          >
+            {isReceiving ? (
+              <>
+                <CloudDownload className="w-5 h-5 animate-pulse" />{" "}
+                {syncStatus || "Recebendo..."}
+              </>
+            ) : (
+              <>
+                <CloudDownload className="w-5 h-5" /> Receber da Nuvem
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={handleExportarLocal}
             className="flex items-center justify-center gap-2 px-6 py-4 rounded-xl text-xs font-bold uppercase tracking-widest transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-200 shadow-sm"
           >
@@ -264,7 +265,7 @@ export function SyncQueue({ onEditStarted }: SyncQueueProps) {
           <button
             type="button"
             onClick={handleSincronizarNuvem}
-            disabled={isSyncing}
+            disabled={isSyncing || isReceiving}
             className={`flex items-center justify-center gap-2 px-8 py-4 rounded-xl text-xs font-bold uppercase tracking-widest transition-all shadow-lg ${
               isSyncing
                 ? "bg-blue-400 text-white cursor-not-allowed shadow-none"

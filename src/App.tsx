@@ -128,6 +128,8 @@ export default function App() {
     carregarConfiguracaoLocal,
     loginComEmail,
     logoutProfissional,
+    receberDaNuvem,
+    transmitirParaNuvem,
     rascunhoId,
     nome,
     dataNascimento,
@@ -180,6 +182,46 @@ export default function App() {
     };
     init();
   }, [carregarConfiguracaoLocal, carregarRascunhoAtivo]);
+
+  // Recebimento automático: baixa pacientes/atendimentos da nuvem ao abrir o
+  // app com internet e sempre que a conexão for restabelecida. Silencioso —
+  // a lista reage sozinha via useLiveQuery.
+  useEffect(() => {
+    if (isCarregando || !expedicaoAtiva) return;
+
+    const sincronizarDescida = async () => {
+      if (!navigator.onLine) return;
+      try {
+        await receberDaNuvem();
+      } catch (err) {
+        console.error("Falha no recebimento automático da nuvem:", err);
+      }
+    };
+
+    sincronizarDescida();
+    window.addEventListener("online", sincronizarDescida);
+    return () => window.removeEventListener("online", sincronizarDescida);
+  }, [isCarregando, expedicaoAtiva, receberDaNuvem]);
+
+  // Envio automático: sobe as pendências para a nuvem quando há registros
+  // aguardando envio e existe conexão (ao abrir, ao finalizar um atendimento
+  // e quando a internet volta). Silencioso — não trava a tela.
+  useEffect(() => {
+    if (isCarregando || !expedicaoAtiva || pendenciasCount === 0) return;
+
+    const sincronizarSubida = async () => {
+      if (!navigator.onLine) return;
+      try {
+        await transmitirParaNuvem();
+      } catch (err) {
+        console.error("Falha no envio automático para a nuvem:", err);
+      }
+    };
+
+    sincronizarSubida();
+    window.addEventListener("online", sincronizarSubida);
+    return () => window.removeEventListener("online", sincronizarSubida);
+  }, [isCarregando, expedicaoAtiva, pendenciasCount, transmitirParaNuvem]);
 
   useEffect(() => {
     if (rascunhoId) {
@@ -242,6 +284,54 @@ export default function App() {
           })),
         );
       }
+
+      // Pull dos pacientes já cadastrados na expedição (regra: todos veem todos)
+      const { data: pacData, error: pacError } = await supabase
+        .from("pacientes")
+        .select("id, expedicao_id, nome, data_nascimento, sexo, criado_em")
+        .eq("expedicao_id", missaoSelecionada);
+      if (pacError) throw pacError;
+      if (pacData && pacData.length > 0) {
+        await db.pacientes.bulkPut(
+          pacData.map((p) => ({
+            id: p.id,
+            expedicaoId: p.expedicao_id,
+            nome: p.nome,
+            dataNascimento: p.data_nascimento ?? "",
+            sexo: p.sexo ?? "",
+            servico: "",
+            localidade: "",
+            criadoEm: p.criado_em != null ? Number(p.criado_em) : undefined,
+          })),
+        );
+      }
+
+      // Pull dos atendimentos já finalizados (histórico compartilhado)
+      const { data: atData, error: atError } = await supabase
+        .from("atendimentos")
+        .select("*")
+        .eq("expedicao_id", missaoSelecionada);
+      if (atError) throw atError;
+      if (atData && atData.length > 0) {
+        await db.atendimentos.bulkPut(
+          atData.map((a) => ({
+            id: a.id,
+            expedicaoId: a.expedicao_id,
+            pacienteId: a.paciente_id,
+            especialidade: a.especialidade as Especialidade,
+            publicoAlvo: a.publico_alvo as PublicoAlvo,
+            dataAtendimento:
+              a.data_atendimento != null
+                ? Number(a.data_atendimento)
+                : Date.now(),
+            statusSync: "SINCRONIZADO" as const,
+            payload: a.payload ?? {},
+            profissionalId: a.profissional_id ?? undefined,
+            profissionalNome: a.profissional_nome ?? undefined,
+          })),
+        );
+      }
+
       await carregarConfiguracaoLocal();
       mostrarAviso(
         "Provisionamento Concluído",

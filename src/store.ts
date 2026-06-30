@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { db } from "./db/database";
+import { supabase } from "./lib/supabase";
 import type {
   Especialidade,
   PublicoAlvo,
@@ -26,6 +27,11 @@ interface PacisState {
   carregarConfiguracaoLocal: () => Promise<void>;
   loginComEmail: (email: string) => Promise<boolean>;
   logoutProfissional: () => void;
+  receberDaNuvem: () => Promise<{
+    novosPacientes: number;
+    novosAtendimentos: number;
+  }>;
+  transmitirParaNuvem: () => Promise<{ enviados: number }>;
 
   // ESTADO DO ATENDIMENTO
   rascunhoId: string | null;
@@ -89,6 +95,155 @@ export const usePacisStore = create<PacisState>((set, get) => ({
   },
 
   logoutProfissional: () => set({ profissionalAtivo: null }),
+
+  // Pull (descida) de pacientes e atendimentos do Servidor Central para o
+  // dispositivo local. Merge conservador: não sobrescreve dados locais.
+  receberDaNuvem: async () => {
+    const { expedicaoAtiva } = get();
+    let expedicaoId = expedicaoAtiva?.id;
+    if (!expedicaoId) {
+      const config = await db.configuracao.toArray();
+      if (config.length === 0)
+        throw new Error("Dispositivo sem expedição configurada");
+      expedicaoId = config[0].id;
+    }
+
+    // 1) PACIENTES — insere apenas os ausentes (preserva servico/localidade locais)
+    const { data: pacientesRemotos, error: pacError } = await supabase
+      .from("pacientes")
+      .select("id, expedicao_id, nome, data_nascimento, sexo, criado_em")
+      .eq("expedicao_id", expedicaoId);
+    if (pacError) throw pacError;
+
+    let novosPacientes = 0;
+    if (pacientesRemotos && pacientesRemotos.length > 0) {
+      const locais = await db.pacientes.toArray();
+      const idsLocais = new Set(locais.map((p) => p.id));
+      const aInserir = pacientesRemotos
+        .filter((p) => !idsLocais.has(p.id))
+        .map((p) => ({
+          id: p.id,
+          expedicaoId: p.expedicao_id,
+          nome: p.nome,
+          dataNascimento: p.data_nascimento ?? "",
+          sexo: p.sexo ?? "",
+          servico: "",
+          localidade: "",
+          criadoEm: p.criado_em != null ? Number(p.criado_em) : undefined,
+        }));
+      if (aInserir.length > 0) await db.pacientes.bulkPut(aInserir);
+      novosPacientes = aInserir.length;
+    }
+
+    // 2) ATENDIMENTOS — preserva edições locais ainda PENDENTES
+    const { data: atendimentosRemotos, error: atError } = await supabase
+      .from("atendimentos")
+      .select("*")
+      .eq("expedicao_id", expedicaoId);
+    if (atError) throw atError;
+
+    let novosAtendimentos = 0;
+    if (atendimentosRemotos && atendimentosRemotos.length > 0) {
+      const locais = await db.atendimentos.toArray();
+      const mapaLocal = new Map(locais.map((a) => [a.id, a]));
+      const aInserir = atendimentosRemotos
+        .filter((a) => {
+          const local = mapaLocal.get(a.id);
+          return !local || local.statusSync !== "PENDENTE";
+        })
+        .map((a) => ({
+          id: a.id,
+          expedicaoId: a.expedicao_id,
+          pacienteId: a.paciente_id,
+          especialidade: a.especialidade as Especialidade,
+          publicoAlvo: a.publico_alvo as PublicoAlvo,
+          dataAtendimento:
+            a.data_atendimento != null
+              ? Number(a.data_atendimento)
+              : Date.now(),
+          statusSync: "SINCRONIZADO" as const,
+          payload: a.payload ?? {},
+          profissionalId: a.profissional_id ?? undefined,
+          profissionalNome: a.profissional_nome ?? undefined,
+        }));
+      if (aInserir.length > 0) await db.atendimentos.bulkPut(aInserir);
+      novosAtendimentos = aInserir.length;
+    }
+
+    return { novosPacientes, novosAtendimentos };
+  },
+
+  // Push (subida) de toda a base local para o Servidor Central. Idempotente
+  // (upsert por id); marca os atendimentos enviados como SINCRONIZADO.
+  transmitirParaNuvem: async () => {
+    const configuracao = await db.configuracao.toArray();
+    const voluntarios = await db.voluntarios.toArray();
+    const pacientes = await db.pacientes.toArray();
+    const todosAtendimentos = await db.atendimentos.toArray();
+
+    if (configuracao.length > 0) {
+      const { error } = await supabase
+        .from("expedicoes")
+        .upsert({ id: configuracao[0].id, nome: configuracao[0].nome });
+      if (error) throw error;
+    }
+
+    if (voluntarios.length > 0) {
+      const { error } = await supabase.from("voluntarios").upsert(
+        voluntarios.map((v) => ({
+          id: v.id,
+          email: v.email,
+          nome: v.nome,
+          especialidade: v.especialidade,
+        })),
+      );
+      if (error) throw error;
+    }
+
+    if (pacientes.length > 0) {
+      const { error } = await supabase.from("pacientes").upsert(
+        pacientes.map((p) => ({
+          id: p.id,
+          expedicao_id: p.expedicaoId,
+          nome: p.nome,
+          data_nascimento: p.dataNascimento,
+          sexo: p.sexo,
+          criado_em: p.criadoEm,
+        })),
+      );
+      if (error) throw error;
+    }
+
+    let enviados = 0;
+    if (todosAtendimentos.length > 0) {
+      const { error } = await supabase.from("atendimentos").upsert(
+        todosAtendimentos.map((a) => ({
+          id: a.id,
+          expedicao_id: a.expedicaoId,
+          paciente_id: a.pacienteId,
+          especialidade: a.especialidade,
+          publico_alvo: a.publicoAlvo,
+          data_atendimento: a.dataAtendimento,
+          payload: a.payload,
+          profissional_id: a.profissionalId,
+          profissional_nome: a.profissionalNome,
+        })),
+      );
+      if (error) throw error;
+
+      enviados = todosAtendimentos.filter(
+        (a) => a.statusSync === "PENDENTE",
+      ).length;
+
+      await Promise.all(
+        todosAtendimentos.map((a) =>
+          db.atendimentos.update(a.id, { statusSync: "SINCRONIZADO" }),
+        ),
+      );
+    }
+
+    return { enviados };
+  },
 
   rascunhoId: null,
   pacienteId: null,
